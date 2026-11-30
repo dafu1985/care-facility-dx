@@ -31,7 +31,6 @@ import {
   InquiryMessage,
   InquiryMessageType,
 } from './entities/inquiry-message.entity';
-import { InquiryReadStatus } from './entities/inquiry-read-status.entity';
 
 import { INQUIRY_MESSAGE_MAX_LENGTH } from './dto/create-inquiry-message.dto';
 
@@ -105,23 +104,14 @@ describe('InquiriesService authorization', () => {
 
     create: jest.fn<(message: Partial<InquiryMessage>) => InquiryMessage>(),
 
-    findOne: jest.fn<() => Promise<InquiryMessage | null>>(),
+    findOne:
+      jest.fn<
+        (
+          options: FindOneOptions<InquiryMessage>,
+        ) => Promise<InquiryMessage | null>
+      >(),
 
     save: jest.fn<(message: InquiryMessage) => Promise<InquiryMessage>>(),
-  };
-
-  /**
-   * InquiryReadStatus Repository モック。
-   */
-  const inquiryReadStatusRepository = {
-    findOne: jest.fn<() => Promise<InquiryReadStatus | null>>(),
-
-    create:
-      jest.fn<(readStatus: Partial<InquiryReadStatus>) => InquiryReadStatus>(),
-
-    save: jest.fn<
-      (readStatus: InquiryReadStatus) => Promise<InquiryReadStatus>
-    >(),
   };
 
   /**
@@ -145,10 +135,20 @@ describe('InquiriesService authorization', () => {
   };
 
   /**
+   * EntityManager#query モック。
+   *
+   * PostgreSQLによる既読情報のUPSERT処理を検証する。
+   */
+  const managerQuery =
+    jest.fn<(sql: string, parameters?: unknown[]) => Promise<unknown>>();
+
+  /**
    * EntityManager モック。
    */
   const manager = {
     getRepository: jest.fn(),
+
+    query: managerQuery,
   } as unknown as EntityManager;
 
   /**
@@ -241,6 +241,9 @@ describe('InquiriesService authorization', () => {
   beforeEach(() => {
     jest.clearAllMocks();
 
+    managerQuery.mockReset();
+    managerQuery.mockResolvedValue([]);
+
     service = new InquiriesService(dataSource);
 
     /**
@@ -276,10 +279,6 @@ describe('InquiriesService authorization', () => {
 
       if (entity === InquiryMessage) {
         return inquiryMessageRepository;
-      }
-
-      if (entity === InquiryReadStatus) {
-        return inquiryReadStatusRepository;
       }
 
       if (entity === FacilityStaff) {
@@ -1612,24 +1611,9 @@ describe('InquiriesService authorization', () => {
       senderUser: undefined as never,
     };
 
-    it('既読情報がない場合は指定メッセージの日時で新規作成する', async () => {
+    it('指定メッセージの既読情報をUPSERTする', async () => {
       inquiryRepository.findOne.mockResolvedValue(ownInquiry);
       inquiryMessageRepository.findOne.mockResolvedValue(displayedMessage);
-      inquiryReadStatusRepository.findOne.mockResolvedValue(null);
-
-      const createdReadStatus: InquiryReadStatus = {
-        inquiryReadStatusId: '88888888-8888-4888-8888-888888888888',
-        inquiryId: ownInquiry.inquiryId,
-        userId: careManagerUser.userId,
-        lastReadAt: displayedMessage.createdAt,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        inquiry: undefined as never,
-        user: undefined as never,
-      };
-
-      inquiryReadStatusRepository.create.mockReturnValue(createdReadStatus);
-      inquiryReadStatusRepository.save.mockResolvedValue(createdReadStatus);
 
       await service.markAsRead(
         ownInquiry.inquiryId,
@@ -1637,35 +1621,21 @@ describe('InquiriesService authorization', () => {
         careManagerUser,
       );
 
-      expect(inquiryReadStatusRepository.create).toHaveBeenCalledWith({
-        inquiryId: ownInquiry.inquiryId,
-        userId: careManagerUser.userId,
-        lastReadAt: displayedMessage.createdAt,
-      });
-      expect(inquiryReadStatusRepository.save).toHaveBeenCalledWith(
-        createdReadStatus,
+      expect(managerQuery).toHaveBeenCalledTimes(1);
+
+      expect(managerQuery).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO inquiry_read_status'),
+        [
+          ownInquiry.inquiryId,
+          careManagerUser.userId,
+          displayedMessage.messageId,
+        ],
       );
     });
 
-    it('既読位置より新しいメッセージを確認した場合はlastReadAtを進める', async () => {
+    it('メッセージ作成日時をPostgreSQLから直接取得する', async () => {
       inquiryRepository.findOne.mockResolvedValue(ownInquiry);
       inquiryMessageRepository.findOne.mockResolvedValue(displayedMessage);
-
-      const existingReadStatus: InquiryReadStatus = {
-        inquiryReadStatusId: '88888888-8888-4888-8888-888888888888',
-        inquiryId: ownInquiry.inquiryId,
-        userId: careManagerUser.userId,
-        lastReadAt: new Date('2026-09-18T01:00:00.000Z'),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        inquiry: undefined as never,
-        user: undefined as never,
-      };
-
-      inquiryReadStatusRepository.findOne.mockResolvedValue(existingReadStatus);
-      inquiryReadStatusRepository.save.mockImplementation(
-        async (readStatus: InquiryReadStatus) => readStatus,
-      );
 
       await service.markAsRead(
         ownInquiry.inquiryId,
@@ -1673,29 +1643,19 @@ describe('InquiriesService authorization', () => {
         careManagerUser,
       );
 
-      expect(existingReadStatus.lastReadAt).toEqual(displayedMessage.createdAt);
-      expect(inquiryReadStatusRepository.save).toHaveBeenCalledWith(
-        existingReadStatus,
+      expect(managerQuery).toHaveBeenCalledWith(
+        expect.stringContaining('m.created_at'),
+        [
+          ownInquiry.inquiryId,
+          careManagerUser.userId,
+          displayedMessage.messageId,
+        ],
       );
     });
 
-    it('既読位置より古いメッセージを指定してもlastReadAtを後退させない', async () => {
+    it('既読位置の後退を防止するUPSERT条件を使用する', async () => {
       inquiryRepository.findOne.mockResolvedValue(ownInquiry);
       inquiryMessageRepository.findOne.mockResolvedValue(displayedMessage);
-
-      const currentLastReadAt = new Date('2026-09-18T02:00:00.000Z');
-      const existingReadStatus: InquiryReadStatus = {
-        inquiryReadStatusId: '88888888-8888-4888-8888-888888888888',
-        inquiryId: ownInquiry.inquiryId,
-        userId: careManagerUser.userId,
-        lastReadAt: currentLastReadAt,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        inquiry: undefined as never,
-        user: undefined as never,
-      };
-
-      inquiryReadStatusRepository.findOne.mockResolvedValue(existingReadStatus);
 
       await service.markAsRead(
         ownInquiry.inquiryId,
@@ -1703,8 +1663,17 @@ describe('InquiriesService authorization', () => {
         careManagerUser,
       );
 
-      expect(existingReadStatus.lastReadAt).toEqual(currentLastReadAt);
-      expect(inquiryReadStatusRepository.save).not.toHaveBeenCalled();
+      expect(managerQuery).toHaveBeenCalledWith(
+        expect.stringContaining('ON CONFLICT (inquiry_id, user_id)'),
+        expect.any(Array),
+      );
+
+      expect(managerQuery).toHaveBeenCalledWith(
+        expect.stringMatching(
+          /WHERE\s+EXCLUDED\.last_read_at\s*>\s*inquiry_read_status\.last_read_at/,
+        ),
+        expect.any(Array),
+      );
     });
 
     it('指定メッセージが問い合わせ内に存在しない場合は404になる', async () => {
@@ -1719,9 +1688,88 @@ describe('InquiriesService authorization', () => {
         ),
       ).rejects.toBeInstanceOf(NotFoundException);
 
-      expect(inquiryReadStatusRepository.findOne).not.toHaveBeenCalled();
-      expect(inquiryReadStatusRepository.create).not.toHaveBeenCalled();
-      expect(inquiryReadStatusRepository.save).not.toHaveBeenCalled();
+      expect(managerQuery).not.toHaveBeenCalled();
+    });
+
+    it('既読処理をトランザクション内で実行する', async () => {
+      inquiryRepository.findOne.mockResolvedValue(ownInquiry);
+      inquiryMessageRepository.findOne.mockResolvedValue(displayedMessage);
+
+      await service.markAsRead(
+        ownInquiry.inquiryId,
+        { messageId: displayedMessage.messageId },
+        careManagerUser,
+      );
+
+      expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+      expect(managerQuery).toHaveBeenCalledTimes(1);
+    });
+
+    it('問い合わせが存在しない場合は404になる', async () => {
+      inquiryRepository.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.markAsRead(
+          ownInquiry.inquiryId,
+          { messageId: displayedMessage.messageId },
+          careManagerUser,
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(inquiryMessageRepository.findOne).not.toHaveBeenCalled();
+      expect(managerQuery).not.toHaveBeenCalled();
+    });
+
+    it('他のケアマネの問い合わせを既読にする場合は403になる', async () => {
+      inquiryRepository.findOne.mockResolvedValue(ownInquiry);
+
+      await expect(
+        service.markAsRead(
+          ownInquiry.inquiryId,
+          { messageId: displayedMessage.messageId },
+          anotherCareManagerUser,
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(inquiryMessageRepository.findOne).not.toHaveBeenCalled();
+      expect(managerQuery).not.toHaveBeenCalled();
+    });
+
+    it('問い合わせIDとメッセージIDの両方で対象メッセージを検索する', async () => {
+      inquiryRepository.findOne.mockResolvedValue(ownInquiry);
+      inquiryMessageRepository.findOne.mockResolvedValue(displayedMessage);
+
+      await service.markAsRead(
+        ownInquiry.inquiryId,
+        { messageId: displayedMessage.messageId },
+        careManagerUser,
+      );
+
+      expect(inquiryMessageRepository.findOne).toHaveBeenCalledWith({
+        where: {
+          inquiryId: ownInquiry.inquiryId,
+          messageId: displayedMessage.messageId,
+        },
+      });
+    });
+
+    it('既読情報のUPSERTに失敗した場合はDBエラーを伝播する', async () => {
+      inquiryRepository.findOne.mockResolvedValue(ownInquiry);
+      inquiryMessageRepository.findOne.mockResolvedValue(displayedMessage);
+
+      const databaseError = new Error('Database query failed');
+
+      managerQuery.mockRejectedValueOnce(databaseError);
+
+      await expect(
+        service.markAsRead(
+          ownInquiry.inquiryId,
+          { messageId: displayedMessage.messageId },
+          careManagerUser,
+        ),
+      ).rejects.toBe(databaseError);
+
+      expect(managerQuery).toHaveBeenCalledTimes(1);
     });
   });
 });

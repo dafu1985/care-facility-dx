@@ -26,7 +26,8 @@
     "migration:run": "npm run typeorm -- -d src/database/data-source.ts migration:run",
     "migration:show": "npm run typeorm -- -d src/database/data-source.ts migration:show",
     "migration:revert": "npm run typeorm -- -d src/database/data-source.ts migration:revert",
-    "seed": "ts-node src/database/seed.ts"
+    "seed": "ts-node src/database/seed.ts",
+    "test:integration": "jest --config ./test/jest-integration.json --runInBand"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.3",

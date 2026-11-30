@@ -42,7 +42,6 @@ import {
   InquiryMessage,
   InquiryMessageType,
 } from './entities/inquiry-message.entity';
-import { InquiryReadStatus } from './entities/inquiry-read-status.entity';
 import { InquiryMapper } from './inquiry.mapper';
 
 /**
@@ -726,10 +725,14 @@ export class InquiriesService {
   }
 
   /**
-   * 問い合わせを指定メッセージまで既読にする。
+   * 指定されたメッセージまでを既読として記録する。
    *
-   * クライアントが実際に表示した最後のメッセージの
-   * createdAt を既読位置として保存する。
+   * PostgreSQL内でメッセージ作成日時の取得・比較・保存を
+   * 完結させることで、JavaScriptのDate型への変換による
+   * マイクロ秒単位の精度消失を防止する。
+   *
+   * UPSERTによって同時実行時の重複登録を防止し、
+   * 既読位置が過去に戻らないことを保証する。
    */
   async markAsRead(
     inquiryId: string,
@@ -739,7 +742,6 @@ export class InquiriesService {
     await this.dataSource.transaction(async (manager) => {
       const inquiryRepository = manager.getRepository(Inquiry);
       const messageRepository = manager.getRepository(InquiryMessage);
-      const readStatusRepository = manager.getRepository(InquiryReadStatus);
 
       // 問い合わせの存在確認
       const inquiry = await inquiryRepository.findOne({
@@ -752,10 +754,10 @@ export class InquiriesService {
         throw new NotFoundException('Inquiry not found');
       }
 
-      // 既存の問い合わせ認可をそのまま利用する
+      // 問い合わせへのアクセス権限確認
       await this.assertInquiryAccess(inquiry, user, manager);
 
-      // 画面上で確認した最後のメッセージを取得する
+      // 指定メッセージが対象問い合わせに存在することを確認
       const message = await messageRepository.findOne({
         where: {
           messageId: dto.messageId,
@@ -767,35 +769,31 @@ export class InquiriesService {
         throw new NotFoundException('Inquiry message not found');
       }
 
-      // Inquiry × User 単位の既読状態を取得する
-      const existingReadStatus = await readStatusRepository.findOne({
-        where: {
-          inquiryId,
-          userId: user.userId,
-        },
-      });
-
-      if (existingReadStatus) {
-        /**
-         * 古い画面や遅延したリクエストによって
-         * 既読位置が過去へ戻ることを防ぐ。
-         */
-        if (message.createdAt > existingReadStatus.lastReadAt) {
-          existingReadStatus.lastReadAt = message.createdAt;
-          await readStatusRepository.save(existingReadStatus);
-        }
-
-        return;
-      }
-
-      // 初回既読
-      const readStatus = readStatusRepository.create({
-        inquiryId,
-        userId: user.userId,
-        lastReadAt: message.createdAt,
-      });
-
-      await readStatusRepository.save(readStatus);
+      // PostgreSQL内で既読位置を取得・比較・保存する。
+      // JavaScriptのDate型を経由せず、日時精度を維持する。
+      await manager.query(
+        `
+        INSERT INTO inquiry_read_status (
+          inquiry_id,
+          user_id,
+          last_read_at
+        )
+        SELECT
+          m.inquiry_id,
+          $2,
+          m.created_at
+        FROM inquiry_message m
+        WHERE m.inquiry_id = $1
+          AND m.message_id = $3
+        ON CONFLICT (inquiry_id, user_id)
+        DO UPDATE SET
+          last_read_at = EXCLUDED.last_read_at,
+          updated_at = now()
+        WHERE EXCLUDED.last_read_at
+          > inquiry_read_status.last_read_at
+      `,
+        [inquiryId, user.userId, dto.messageId],
+      );
     });
   }
 

@@ -14,6 +14,7 @@ import { FacilityStaff } from '../modules/facilities/entities/facility-staff.ent
 
 import { Inquiry } from '../modules/inquiries/entities/inquiry.entity';
 import { InquiryMessage } from '../modules/inquiries/entities/inquiry-message.entity';
+import { InquiryReadStatus } from '../modules/inquiries/entities/inquiry-read-status.entity';
 import { Organization } from '../modules/organizations/entities/organization.entity';
 import { CareManagerOffice } from '../modules/care-managers/entities/care-manager-office.entity';
 import { PlacementCase } from '../modules/placement-cases/entities/placement-case.entity';
@@ -75,6 +76,7 @@ const AppDataSource = new DataSource({
     PlacementCase,
     ClientCondition,
     CaseMedicalRequirement,
+    CandidateFacility,
 
     FacilityType,
     Facility,
@@ -84,9 +86,10 @@ const AppDataSource = new DataSource({
     FacilityStaff,
     MedicalConditionMaster,
     FacilityMedicalCapability,
-    CandidateFacility,
+
     Inquiry,
     InquiryMessage,
+    InquiryReadStatus,
   ],
 
   migrations: ['src/database/migrations/*.ts'],
