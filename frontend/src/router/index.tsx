@@ -20,6 +20,7 @@ import { PlacementCaseDetailPage } from "../features/placement-cases/pages/Place
 import { PlacementCaseListPage } from "../features/placement-cases/pages/PlacementCaseListPage";
 import { RequireAdmin } from "../features/admin/components/RequireAdmin";
 import { AdminFacilitiesPage } from "../features/admin/pages/AdminFacilitiesPage";
+import { AdminFacilityDetailPage } from "../features/admin/pages/AdminFacilityDetailPage";
 
 /**
  * アプリケーション全体のルーティング設定。
@@ -95,6 +96,14 @@ export const router = createBrowserRouter([
         element: (
           <RequireAdmin>
             <AdminFacilitiesPage />
+          </RequireAdmin>
+        ),
+      },
+      {
+        path: "/admin/facilities/:facilityId",
+        element: (
+          <RequireAdmin>
+            <AdminFacilityDetailPage />
           </RequireAdmin>
         ),
       },
