@@ -2975,5 +2975,98 @@ describe("InquiryUnreadNotifier", () => {
         mockGetInquiryUnreadSummary,
       ).toHaveBeenCalledTimes(1);
     });
+
+    it("タイマー上限を超えるRetry-Afterを分割して待機する", async () => {
+      const maxTimerDelayMs = 2_147_483_647;
+      const retryAfterSeconds = 2_147_484;
+      const retryAfterMs = retryAfterSeconds * 1000;
+
+      const remainingDelayMs = retryAfterMs - maxTimerDelayMs;
+
+      mockGetInquiryUnreadSummary.mockRejectedValueOnce(
+        createHttpError(429, String(retryAfterSeconds)),
+      );
+
+      renderNotifier();
+
+      await flushPromises();
+
+      // 初回通信のみ実行されていること。
+      expect(mockGetInquiryUnreadSummary).toHaveBeenCalledTimes(1);
+
+      // 第1タイマーの期限直前。
+      await advanceTime(maxTimerDelayMs - 1);
+
+      expect(mockGetInquiryUnreadSummary).toHaveBeenCalledTimes(1);
+
+      // 第1タイマーの期限到達。
+      // 残り時間の待機へ移行するため、
+      // この時点では通信しない。
+      await advanceTime(1);
+
+      expect(mockGetInquiryUnreadSummary).toHaveBeenCalledTimes(1);
+
+      expect(vi.getTimerCount()).toBe(1);
+
+      // 第2タイマーの期限直前。
+      await advanceTime(remainingDelayMs - 1);
+
+      expect(mockGetInquiryUnreadSummary).toHaveBeenCalledTimes(1);
+
+      // Retry-Afterの待機期限到達。
+      await advanceTime(1);
+
+      expect(mockGetInquiryUnreadSummary).toHaveBeenCalledTimes(2);
+
+      // 正常取得後は通常の30秒間隔へ戻る。
+      await advanceTime(29_999);
+
+      expect(mockGetInquiryUnreadSummary).toHaveBeenCalledTimes(2);
+
+      await advanceTime(1);
+
+      expect(mockGetInquiryUnreadSummary).toHaveBeenCalledTimes(3);
+    });
+
+    /**
+     * 分割された待機タイマーの実行中に
+     * アンマウントされた場合のクリーンアップを確認する。
+     */
+    it("長時間待機の分割タイマー中にアンマウントしても再試行しない", async () => {
+      const maxTimerDelayMs = 2_147_483_647;
+      const retryAfterSeconds = 2_147_484;
+      const retryAfterMs = retryAfterSeconds * 1000;
+
+      const remainingDelayMs = retryAfterMs - maxTimerDelayMs;
+
+      mockGetInquiryUnreadSummary.mockRejectedValueOnce(
+        createHttpError(429, String(retryAfterSeconds)),
+      );
+
+      const { unmount } = renderNotifier();
+
+      await flushPromises();
+
+      // 第1タイマーを完了させる。
+      await advanceTime(maxTimerDelayMs);
+
+      expect(mockGetInquiryUnreadSummary).toHaveBeenCalledTimes(1);
+
+      // 第2タイマーが存在すること。
+      expect(vi.getTimerCount()).toBe(1);
+
+      // 第2タイマーの待機中にアンマウントする。
+      unmount();
+
+      expect(vi.getTimerCount()).toBe(0);
+
+      // 本来のRetry-After期限を超過させる。
+      await advanceTime(remainingDelayMs + 30_000);
+
+      // アンマウント後は通信を再開しない。
+      expect(mockGetInquiryUnreadSummary).toHaveBeenCalledTimes(1);
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 });
