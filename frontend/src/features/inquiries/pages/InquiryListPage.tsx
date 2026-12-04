@@ -142,7 +142,7 @@ function getFilterLabel(statuses: InquiryStatus[]): string {
     statuses.includes("OPEN") &&
     statuses.includes("IN_PROGRESS")
   ) {
-    return "対応中";
+    return "未対応・対応中";
   }
 
   if (statuses.length === 1) {
@@ -361,23 +361,20 @@ export function InquiryListPage() {
     [searchParams],
   );
 
-  /**
-   * APIから取得した問い合わせを
-   * URLクエリに応じて画面側で絞り込む。
-   */
-  const filteredItems = useMemo(() => {
-    if (!response) {
-      return [];
-    }
+  const unanswered = searchParams.get("unanswered") === "true";
+  const facilityId = searchParams.get("facilityId") || undefined;
+  const statuses = selectedStatuses.join(",");
+  const rawPage = Number(searchParams.get("page") ?? "1");
+  const page = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+  const queryKey = JSON.stringify([statuses, unanswered, facilityId, page]);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const filteredItems = response?.items ?? [];
 
-    if (selectedStatuses.length === 0) {
-      return response.items;
-    }
-
-    return response.items.filter((inquiry) =>
-      selectedStatuses.includes(inquiry.status),
-    );
-  }, [response, selectedStatuses]);
+  const navigateToPage = (nextPage: number) => {
+    const params = new URLSearchParams(searchParams);
+    params.set("page", String(nextPage));
+    navigate(`/inquiries?${params.toString()}`);
+  };
 
   /**
    * 問い合わせ一覧を取得する。
@@ -385,7 +382,12 @@ export function InquiryListPage() {
   useEffect(() => {
     let cancelled = false;
 
-    getInquiries()
+    getInquiries({
+      statuses: statuses || undefined,
+      unanswered: unanswered || undefined,
+      facilityId,
+      page,
+    })
       .then((result) => {
         if (cancelled) {
           return;
@@ -408,6 +410,7 @@ export function InquiryListPage() {
           return;
         }
 
+        setLoadedKey(queryKey);
         setIsLoading(false);
       });
 
@@ -418,12 +421,12 @@ export function InquiryListPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [statuses, unanswered, facilityId, page, queryKey]);
 
   /**
    * 読み込み中。
    */
-  if (isLoading) {
+  if (isLoading || loadedKey !== queryKey) {
     return (
       <Box
         sx={{
@@ -565,7 +568,7 @@ export function InquiryListPage() {
                     color: "primary.main",
                   }}
                 >
-                  {filteredItems.length}
+                  {response.total}
                 </Typography>
 
                 <Typography
@@ -577,7 +580,7 @@ export function InquiryListPage() {
               </Box>
 
               <Chip
-                label={`表示：${getFilterLabel(selectedStatuses)}`}
+                label={`表示：${unanswered ? "未返信" : getFilterLabel(selectedStatuses)}`}
                 size="small"
                 variant="outlined"
                 sx={{
@@ -588,7 +591,7 @@ export function InquiryListPage() {
               />
             </Stack>
 
-            {selectedStatuses.length > 0 && (
+            {(selectedStatuses.length > 0 || unanswered || facilityId) && (
               <Button
                 size="small"
                 variant="outlined"
@@ -615,6 +618,33 @@ export function InquiryListPage() {
             {filteredItems.map((inquiry) => (
               <InquiryCard key={inquiry.inquiryId} inquiry={inquiry} />
             ))}
+          </Stack>
+        )}
+        {(response.total > response.pageSize || page > 1) && (
+          <Stack
+            direction="row"
+            spacing={2}
+            sx={{
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Button
+              disabled={page <= 1}
+              onClick={() => navigateToPage(page - 1)}
+            >
+              前へ
+            </Button>
+            <Typography variant="body2">
+              {page} /{" "}
+              {Math.max(1, Math.ceil(response.total / response.pageSize))}
+            </Typography>
+            <Button
+              disabled={page * response.pageSize >= response.total}
+              onClick={() => navigateToPage(page + 1)}
+            >
+              次へ
+            </Button>
           </Stack>
         )}
       </Stack>

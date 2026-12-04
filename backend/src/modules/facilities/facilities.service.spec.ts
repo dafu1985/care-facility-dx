@@ -5,7 +5,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type {
-  FindManyOptions,
   FindOneOptions,
   Repository,
   DataSource,
@@ -31,10 +30,6 @@ import { FacilitiesService } from './facilities.service';
 import { FacilityPricing } from './entities/facility-pricing.entity';
 import type { FacilityResponseDto } from './dto/facility-response.dto';
 import { Inquiry, InquiryStatus } from '../inquiries/entities/inquiry.entity';
-import {
-  InquiryMessage,
-  InquiryMessageType,
-} from '../inquiries/entities/inquiry-message.entity';
 
 import {
   FacilityMedicalCapability,
@@ -132,8 +127,30 @@ describe('FacilitiesService updateAvailability', () => {
   /**
    * Inquiry Repository モック。
    */
+  const unansweredSubQuery = {
+    select: jest.fn().mockReturnThis(),
+    from: jest.fn().mockReturnThis(),
+    leftJoin: jest.fn().mockReturnThis(),
+    where: jest.fn().mockReturnThis(),
+    andWhere: jest.fn().mockReturnThis(),
+    orderBy: jest.fn().mockReturnThis(),
+    addOrderBy: jest.fn().mockReturnThis(),
+    limit: jest.fn().mockReturnThis(),
+    getQuery: jest.fn().mockReturnValue('(SELECT role)'),
+  };
+
+  const unansweredQueryBuilder = {
+    alias: 'inquiry',
+    subQuery: jest.fn(() => unansweredSubQuery),
+    andWhere: jest.fn().mockReturnThis(),
+    getCount: jest.fn<() => Promise<number>>(),
+  };
+
   const inquiryQueryBuilder = {
     where: jest.fn().mockReturnThis(),
+    andWhere: jest.fn().mockReturnThis(),
+    clone: jest.fn(() => unansweredQueryBuilder),
+    getCount: jest.fn<() => Promise<number>>(),
     orderBy: jest.fn().mockReturnThis(),
     addOrderBy: jest.fn().mockReturnThis(),
     take: jest.fn().mockReturnThis(),
@@ -141,11 +158,7 @@ describe('FacilitiesService updateAvailability', () => {
   };
 
   const inquiryRepository = {
-    find: jest.fn<(options?: FindManyOptions<Inquiry>) => Promise<Inquiry[]>>(),
-
-    createQueryBuilder: jest.fn<() => typeof inquiryQueryBuilder>(
-      () => inquiryQueryBuilder,
-    ),
+    createQueryBuilder: jest.fn(() => inquiryQueryBuilder),
   };
 
   const facilityMedicalCapabilityRepository = {
@@ -356,32 +369,6 @@ describe('FacilitiesService updateAvailability', () => {
       ...overrides,
     }) as unknown as Inquiry;
 
-  /**
-   * テスト用問い合わせメッセージを生成する。
-   */
-  const createInquiryMessage = (
-    role: UserRole,
-    createdAt: Date,
-    type: InquiryMessageType = InquiryMessageType.MESSAGE,
-  ): InquiryMessage =>
-    ({
-      messageId: '88888888-8888-4888-8888-888888888888',
-      inquiryId: '99999999-9999-4999-8999-999999999999',
-      senderUserId: '77777777-7777-4777-8777-777777777777',
-      type,
-      body: '問い合わせメッセージ',
-      createdAt,
-      inquiry: undefined,
-      senderUser: {
-        userId: '77777777-7777-4777-8777-777777777777',
-        role,
-        email:
-          role === UserRole.CARE_MANAGER
-            ? 'caremanager@example.com'
-            : 'facilitystaff@example.com',
-      } as never,
-    }) as unknown as InquiryMessage;
-
   type TransactionManagerMock = {
     getRepository: () => typeof facilityMedicalCapabilityRepository;
   };
@@ -409,7 +396,8 @@ describe('FacilitiesService updateAvailability', () => {
     /**
      * ダッシュボード問い合わせ関連のデフォルト。
      */
-    inquiryRepository.find.mockResolvedValue([]);
+    inquiryQueryBuilder.getCount.mockResolvedValue(0);
+    unansweredQueryBuilder.getCount.mockResolvedValue(0);
     inquiryQueryBuilder.getMany.mockResolvedValue([]);
 
     /**
@@ -1799,7 +1787,8 @@ describe('FacilitiesService updateAvailability', () => {
         facilityRepository.findOne.mockResolvedValue(facility);
         jest.spyOn(service, 'findOne').mockResolvedValue(facilityDetail);
 
-        inquiryRepository.find.mockResolvedValue([]);
+        inquiryQueryBuilder.getCount.mockResolvedValue(0);
+        unansweredQueryBuilder.getCount.mockResolvedValue(0);
         inquiryQueryBuilder.getMany.mockResolvedValue([]);
 
         const result = await service.getDashboard(
@@ -1814,126 +1803,38 @@ describe('FacilitiesService updateAvailability', () => {
         });
       });
 
-      it('OPENとIN_PROGRESSの件数がopenCountになる', async () => {
+      it('未完了集計は自施設のOPENとIN_PROGRESSに限定する', async () => {
         const facility = createFacility();
-        const facilityDetail = createDashboardFacilityResponse();
-
         facilityRepository.findOne.mockResolvedValue(facility);
-        jest.spyOn(service, 'findOne').mockResolvedValue(facilityDetail);
+        jest.spyOn(service, 'findOne').mockResolvedValue(createDashboardFacilityResponse());
+        inquiryQueryBuilder.getCount.mockResolvedValue(2);
 
-        inquiryRepository.find.mockResolvedValue([
-          createInquiry({
-            inquiryId: '11111111-1111-4111-8111-111111111111',
-            status: InquiryStatus.OPEN,
-          }),
-          createInquiry({
-            inquiryId: '22222222-2222-4222-8222-222222222222',
-            status: InquiryStatus.IN_PROGRESS,
-          }),
-        ]);
+        const result = await service.getDashboard(facility.facilityId, adminUser);
 
-        const result = await service.getDashboard(
-          facility.facilityId,
-          adminUser,
+        expect(inquiryQueryBuilder.where).toHaveBeenCalledWith(
+          'inquiry.facilityId = :facilityId', { facilityId: facility.facilityId },
         );
-
+        expect(inquiryQueryBuilder.andWhere).toHaveBeenCalledWith(
+          'inquiry.status IN (:...activeStatuses)',
+          { activeStatuses: [InquiryStatus.OPEN, InquiryStatus.IN_PROGRESS] },
+        );
         expect(result.inquirySummary.openCount).toBe(2);
       });
 
-      it('最新MESSAGEがCARE_MANAGERなら未返信件数に加算する', async () => {
+      it('未返信集計は未完了クエリのcloneに共通条件を適用する', async () => {
         const facility = createFacility();
-        const facilityDetail = createDashboardFacilityResponse();
-
         facilityRepository.findOne.mockResolvedValue(facility);
-        jest.spyOn(service, 'findOne').mockResolvedValue(facilityDetail);
+        jest.spyOn(service, 'findOne').mockResolvedValue(createDashboardFacilityResponse());
+        inquiryQueryBuilder.getCount.mockResolvedValue(2);
+        unansweredQueryBuilder.getCount.mockResolvedValue(1);
 
-        const inquiry = createInquiry({
-          messages: [
-            createInquiryMessage(
-              UserRole.FACILITY,
-              new Date('2026-09-09T01:00:00.000Z'),
-            ),
-            createInquiryMessage(
-              UserRole.CARE_MANAGER,
-              new Date('2026-09-09T02:00:00.000Z'),
-            ),
-          ],
-        });
+        const result = await service.getDashboard(facility.facilityId, adminUser);
 
-        inquiryRepository.find.mockResolvedValue([inquiry]);
-
-        const result = await service.getDashboard(
-          facility.facilityId,
-          adminUser,
+        expect(inquiryQueryBuilder.clone).toHaveBeenCalledTimes(1);
+        expect(unansweredQueryBuilder.andWhere).toHaveBeenCalledWith(
+          '(SELECT role) = :unansweredSenderRole',
+          { unansweredMessageType: 'MESSAGE', unansweredSenderRole: UserRole.CARE_MANAGER },
         );
-
-        expect(result.inquirySummary.unansweredCount).toBe(1);
-      });
-
-      it('最新MESSAGEがFACILITYなら未返信件数に加算しない', async () => {
-        const facility = createFacility();
-        const facilityDetail = createDashboardFacilityResponse();
-
-        facilityRepository.findOne.mockResolvedValue(facility);
-        jest.spyOn(service, 'findOne').mockResolvedValue(facilityDetail);
-
-        const inquiry = createInquiry({
-          messages: [
-            createInquiryMessage(
-              UserRole.CARE_MANAGER,
-              new Date('2026-09-09T01:00:00.000Z'),
-            ),
-            createInquiryMessage(
-              UserRole.FACILITY,
-              new Date('2026-09-09T02:00:00.000Z'),
-            ),
-          ],
-        });
-
-        inquiryRepository.find.mockResolvedValue([inquiry]);
-
-        const result = await service.getDashboard(
-          facility.facilityId,
-          adminUser,
-        );
-
-        expect(result.inquirySummary.unansweredCount).toBe(0);
-      });
-
-      it('SYSTEMやSTATUS_CHANGEは未返信判定の最新MESSAGEに含めない', async () => {
-        const facility = createFacility();
-        const facilityDetail = createDashboardFacilityResponse();
-
-        facilityRepository.findOne.mockResolvedValue(facility);
-        jest.spyOn(service, 'findOne').mockResolvedValue(facilityDetail);
-
-        const inquiry = createInquiry({
-          messages: [
-            createInquiryMessage(
-              UserRole.CARE_MANAGER,
-              new Date('2026-09-09T01:00:00.000Z'),
-              InquiryMessageType.MESSAGE,
-            ),
-            createInquiryMessage(
-              UserRole.FACILITY,
-              new Date('2026-09-09T02:00:00.000Z'),
-              InquiryMessageType.STATUS_CHANGE,
-            ),
-            createInquiryMessage(
-              UserRole.FACILITY,
-              new Date('2026-09-09T03:00:00.000Z'),
-              InquiryMessageType.SYSTEM,
-            ),
-          ],
-        });
-
-        inquiryRepository.find.mockResolvedValue([inquiry]);
-
-        const result = await service.getDashboard(
-          facility.facilityId,
-          adminUser,
-        );
-
         expect(result.inquirySummary.unansweredCount).toBe(1);
       });
 

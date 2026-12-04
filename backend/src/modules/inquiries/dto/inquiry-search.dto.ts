@@ -1,6 +1,8 @@
-import { Type } from 'class-transformer';
+import { Type, Transform } from 'class-transformer';
 import {
   IsEnum,
+  IsBoolean,
+  IsArray,
   IsInt,
   IsOptional,
   IsUUID,
@@ -36,6 +38,23 @@ export class InquirySearchDto {
   @IsOptional()
   @IsEnum(InquiryStatus)
   status?: InquiryStatus;
+
+  @ApiPropertyOptional({ description: '複数ステータス（カンマ区切り）', type: String })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.split(',') : value,
+  )
+  @IsArray()
+  @IsEnum(InquiryStatus, { each: true })
+  statuses?: InquiryStatus[];
+
+  @ApiPropertyOptional({ description: '施設側の返信待ちのみ', type: Boolean })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  unanswered?: boolean;
 
   @ApiPropertyOptional({
     description: 'ページ番号',

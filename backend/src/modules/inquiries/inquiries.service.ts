@@ -1,4 +1,4 @@
-﻿import {
+import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -43,6 +43,7 @@ import {
   InquiryMessageType,
 } from './entities/inquiry-message.entity';
 import { InquiryMapper } from './inquiry.mapper';
+import { applyUnansweredFilter } from './inquiry-unanswered-query';
 
 /**
  * 問い合わせステータスの日本語表示名を取得する。
@@ -371,6 +372,16 @@ export class InquiriesService {
       queryBuilder.andWhere('inquiry.status = :status', {
         status: query.status,
       });
+    }
+
+    if (query.statuses?.length) {
+      queryBuilder.andWhere('inquiry.status IN (:...statuses)', {
+        statuses: query.statuses,
+      });
+    }
+
+    if (query.unanswered === true) {
+      applyUnansweredFilter(queryBuilder);
     }
 
     // 最新のやり取り順

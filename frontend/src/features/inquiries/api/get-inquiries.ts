@@ -15,6 +15,10 @@ export interface GetInquiriesParams {
 
   status?: InquiryStatus;
 
+  statuses?: string;
+
+  unanswered?: boolean;
+
   facilityId?: string;
 }
 

@@ -11,7 +11,7 @@ import type { AuthenticatedUser } from '../auth/jwt.strategy';
 import { UserRole } from '../users/entities/user.entity';
 
 import { Inquiry, InquiryStatus } from '../inquiries/entities/inquiry.entity';
-import { InquiryMessageType } from '../inquiries/entities/inquiry-message.entity';
+import { applyUnansweredFilter } from '../inquiries/inquiry-unanswered-query';
 
 import { FacilityAvailabilityResponseDto } from './dto/facility-availability-response.dto';
 import { FacilityRequirementResponseDto } from './dto/facility-requirement-response.dto';
@@ -136,40 +136,18 @@ export class FacilitiesService {
      */
     const facilityDetail = await this.findOne(facilityId);
 
-    /**
-     * 未完了問い合わせを取得する。
-     *
-     * unanswered判定で最新MESSAGEの送信者Roleを見るため、
-     * messages.senderUserまでRelationを取得する。
-     */
-    const activeInquiries = await this.inquiryRepository.find({
-      where: {
-        facilityId,
-        status: In([InquiryStatus.OPEN, InquiryStatus.IN_PROGRESS]),
-      },
-      relations: {
-        messages: {
-          senderUser: true,
-        },
-      },
-    });
-
-    /**
-     * 未返信問い合わせ件数。
-     *
-     * OPEN / IN_PROGRESS かつ、
-     * 最新のMESSAGE送信者がCARE_MANAGERの場合、
-     * 施設側がまだ返信していないと判定する。
-     *
-     * STATUS_CHANGE / SYSTEM は返信判定から除外する。
-     */
-    const unansweredCount = activeInquiries.filter((inquiry) => {
-      const latestMessage = inquiry.messages
-        .filter((message) => message.type === InquiryMessageType.MESSAGE)
-        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
-
-      return latestMessage?.senderUser?.role === UserRole.CARE_MANAGER;
-    }).length;
+    // 未完了・未返信は同一施設の問い合わせを対象に集計する。
+    const activeQuery = this.inquiryRepository.createQueryBuilder('inquiry')
+      .where('inquiry.facilityId = :facilityId', { facilityId })
+      .andWhere('inquiry.status IN (:...activeStatuses)', {
+        activeStatuses: [InquiryStatus.OPEN, InquiryStatus.IN_PROGRESS],
+      });
+    const unansweredQuery = activeQuery.clone();
+    applyUnansweredFilter(unansweredQuery);
+    const [openCount, unansweredCount] = await Promise.all([
+      activeQuery.getCount(),
+      unansweredQuery.getCount(),
+    ]);
 
     /**
      * 最近の問い合わせを5件取得する。
@@ -199,7 +177,7 @@ export class FacilitiesService {
       },
 
       inquirySummary: {
-        openCount: activeInquiries.length,
+        openCount,
 
         unansweredCount,
 
