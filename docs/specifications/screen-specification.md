@@ -1,0 +1,111 @@
+# Care Facility DX 画面仕様書
+
+| 項目 | 内容 |
+|---|---|
+| 文書ID | SPEC-004 |
+| バージョン | 0.1.0 |
+| 更新日 | 2026-12-03 |
+| 対象コミット | 0754a65 |
+| 状態 | Draft |
+
+## 1. 対象と確認範囲
+
+ルーター、ページファイル一覧、HomePage、AppNavigation、Controllerのデコレーター抽出結果に基づく。画面項目、ボタン名称、入力制約、実際の操作導線は画面ソース・実画面確認後に確定する。画面のルート保護とAPI認可は別の制御である。
+
+## 2. 画面一覧
+
+| ID | 画面 | URL | コンポーネント | ルート保護 |
+|---|---|---|---|---|
+| SCR-001 | ログイン | `/login` | LoginPage | なし |
+| SCR-002 | ホーム | `/` | HomePage | RequireAuth |
+| SCR-003 | 問い合わせ一覧 | `/inquiries` | InquiryListPage | RequireAuth |
+| SCR-004 | 問い合わせ詳細 | `/inquiries/:inquiryId` | InquiryDetailRoute / InquiryDetailPage | RequireAuth |
+| SCR-005 | 施設検索 | `/facilities` | FacilitySearchPage | RequireAuth |
+| SCR-006 | 施設詳細 | `/facilities/:facilityId` | FacilityDetailPage | RequireAuth |
+| SCR-007 | 問い合わせ作成 | `/facilities/:facilityId/inquiry` | InquiryCreatePage | RequireAuth |
+| SCR-008 | 施設探し案件一覧 | `/placement-cases` | PlacementCaseListPage | RequireAuth |
+| SCR-009 | 案件作成 | `/placement-cases/new` | PlacementCaseCreatePage | RequireAuth |
+| SCR-010 | 利用者条件編集 | `/placement-cases/:placementCaseId/conditions` | ClientConditionEditPage | RequireAuth |
+| SCR-011 | 医療要件編集 | `/placement-cases/:placementCaseId/medical-requirements` | MedicalRequirementsEditPage | RequireAuth |
+| SCR-012 | 案件詳細 | `/placement-cases/:placementCaseId` | PlacementCaseDetailPage | RequireAuth |
+| SCR-013 | 管理者用施設一覧 | `/admin/facilities` | AdminFacilitiesPage | RequireAuth + RequireAdmin |
+| SCR-014 | 管理者用施設詳細 | `/admin/facilities/:facilityId` | AdminFacilityDetailPage | RequireAuth + RequireAdmin |
+
+画面名称は文書管理上の名称であり、実際の見出しと一致するかは未確認。
+
+## 3. 共通レイアウト
+
+認証後はAuthenticatedLayoutを共有する。共通ナビゲーションは次の4項目を持つ。
+
+| 表示ラベル | 遷移先 |
+|---|---|
+| ホーム | `/` |
+| 施設探し案件 | `/placement-cases` |
+| 施設検索 | `/facilities` |
+| 問い合わせ | `/inquiries` |
+
+ホームは完全一致、その他はpathnameの前方一致で選択状態を判定する。ナビゲーションはロールで絞り込まれていない。表示されることは操作権限を保証しない。画面幅に応じてボタンの寸法が変化し、折り返し表示する。
+
+未読監視は共通レイアウトで実行する。初回取得時は既存未読の新着通知を抑制する。通常取得は通信完了から30秒後。通知は6秒で自動終了する。
+
+## 4. ホーム画面詳細（SCR-002）
+
+| サブID | ロール | 表示コンポーネント | 条件 |
+|---|---|---|---|
+| SCR-002-A | CARE_MANAGER | CareManagerDashboardPage | role一致 |
+| SCR-002-B | FACILITY | FacilityDashboardPage | role一致かつfacilityIdあり |
+| SCR-002-C | ADMIN | AdminDashboardPage | role一致 |
+
+HomePageはgetMe()を呼び出す。非同期処理完了後、ユーザー情報に基づき表示を切り替える。破棄後のstate更新を抑制する。
+
+| 状態 | 表示文言 |
+|---|---|
+| 読み込み中 | 読み込み中... |
+| 取得失敗 | ログインユーザー情報の取得に失敗しました。 |
+| ユーザーなし | ユーザー情報を取得できませんでした。 |
+| FACILITYで所属施設IDなし | 所属施設情報を取得できませんでした。 |
+| 想定外ロール | このアカウントに対応する画面がありません。 |
+
+## 5. 画面別機能・関連API（暫定対応）
+
+APIパスは `/api/v1` を省略。対応はルート名・APIファイル名から整理したもので、各画面からの実際の呼び出し箇所は未確認のものを含む。
+
+| 画面 | 機能 | 関連API |
+|---|---|---|
+| SCR-001 | 認証 | POST /auth/login |
+| SCR-002 | ロール判定 | GET /auth/me |
+| SCR-002-A | ケアマネジャーダッシュボード | GET /care-managers/dashboard |
+| SCR-002-B | 所属施設ダッシュボード | GET /facilities/:facilityId/dashboard |
+| SCR-002-C | 管理者ダッシュボード | GET /admin/dashboard |
+| SCR-003 | 問い合わせ一覧 | GET /inquiries |
+| SCR-004 | 詳細・返信・既読・状態変更 | GET /inquiries/:inquiryId、POST /inquiries/:inquiryId/messages、PUT /inquiries/:inquiryId/read、PATCH /inquiries/:inquiryId/status |
+| SCR-005 | 施設検索 | GET /facilities |
+| SCR-006 | 施設情報閲覧 | GET /facilities/:facilityId、GET /facilities/:facilityId/medical-capabilities |
+| SCR-007 | 問い合わせ登録 | POST /inquiries |
+| SCR-008 | 案件一覧 | GET /placement-cases |
+| SCR-009 | 案件登録 | POST /placement-cases |
+| SCR-010 | 利用者条件 | GET・PUT /placement-cases/:id/conditions |
+| SCR-011 | 医療要件 | GET・PUT /placement-cases/:id/medical-requirements、GET /medical-conditions |
+| SCR-012 | 案件詳細・候補施設・マッチング | GET /placement-cases/:id、GET /placement-cases/:id/candidates、POST /placement-cases/:id/matching |
+| SCR-013 | 管理施設一覧 | GET /admin/facilities |
+| SCR-014 | 管理施設詳細・状態変更候補 | GET /admin/facilities/:facilityId、PATCH /admin/facilities/:facilityId/status |
+| 共通 | 未読件数取得 | GET /inquiries/unread-summary |
+
+施設情報、空き状況、受入条件、料金、医療対応情報の更新APIも存在する。更新フォームの配置・表示条件は未確認。
+
+## 6. 詳細画面仕様の確認事項
+
+各画面について、実画面とソースを照合し、見出し、入力欄、必須・任意、選択肢、初期値、操作ボタン、成功・失敗時表示、権限制約、遷移先、スクリーンショットを追記する。
+
+## 7. 参照資料
+
+- frontend/src/router/index.tsx
+- frontend/src/components/layout/AppNavigation.tsx
+- frontend/src/features/auth/pages/HomePage.tsx
+- 2026-12-03 ページ・Controller・APIファイル一覧取得結果
+
+## 8. 変更履歴
+
+| 版 | 日付 | 内容 |
+|---|---|---|
+| 0.1.0 | 2026-12-03 | ルート・共通ナビゲーション・ホーム詳細の初版 |

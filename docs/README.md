@@ -1,0 +1,127 @@
+# Care Facility DX ドキュメント管理
+
+## 1. 基本情報
+
+| 項目            | 内容                 |
+| --------------- | -------------------- |
+| システム名称    | Care Facility DX     |
+| 文書名称        | ドキュメント管理台帳 |
+| 文書ID          | DOC-INDEX-001        |
+| バージョン      | 0.1.0                |
+| 作成日          | 2026-12-03           |
+| 最終更新日      | 2026-12-03           |
+| 文書ステータス  | Draft                |
+| 対象Gitコミット | 0754a65              |
+
+## 2. 目的
+
+本ディレクトリは、Care Facility DXのシステム仕様、
+設計情報、利用者向け操作手順、開発・運用手順、
+品質検証結果を一元管理することを目的とする。
+
+## 3. ドキュメント管理方針
+
+- 現行のソースコードを仕様の根拠とする。
+- Markdown形式を正式なドキュメント原本とする。
+- ドキュメントをGitでバージョン管理する。
+- 実装済み機能と未実装機能を明確に区別する。
+- ソースコード変更時は関連ドキュメントも更新する。
+- 操作マニュアルには実際の画面キャプチャを使用する。
+- 個人情報、認証情報、秘密情報は記載しない。
+- PDFは閲覧・配布用の成果物として管理する。
+- 未対応の改善事項は改善バックログで管理する。
+
+## 4. 文書ステータス定義
+
+| ステータス | 定義               |
+| ---------- | ------------------ |
+| Planned    | 作成予定           |
+| Draft      | 作成中・内容未確定 |
+| Review     | 内容確認中         |
+| Approved   | 内容確定           |
+| Deprecated | 廃止・旧版         |
+
+## 5. システム仕様・設計書
+
+| 文書ID   | 文書名称                 | ファイル                                       | 状態  |
+| -------- | ------------------------ | ---------------------------------------------- | ----- |
+| SPEC-001 | システム概要書           | specifications/system-overview.md              | Draft |
+| SPEC-002 | システム構成図           | specifications/system-architecture.md          | Draft |
+| SPEC-003 | 機能仕様書               | specifications/functional-specification.md     | Draft |
+| SPEC-004 | 画面仕様書               | specifications/screen-specification.md         | Draft |
+| SPEC-005 | 画面遷移図               | specifications/screen-transition.md            | Draft |
+| SPEC-006 | コンポーネント設計書     | specifications/component-specification.md      | Draft |
+| SPEC-007 | API仕様書                | specifications/api-specification.md            | Draft |
+| SPEC-008 | データベース設計書・ER図 | specifications/database-design.md              | Draft |
+| SPEC-009 | 認証・認可仕様書         | specifications/authentication-authorization.md | Draft |
+| SPEC-010 | 非機能要件仕様書         | specifications/non-functional-requirements.md  | Draft |
+| SPEC-011 | エラー処理仕様書         | specifications/error-handling.md               | Draft |
+
+## 6. 利用者向け操作マニュアル
+
+| 文書ID   | 文書名称                         | ファイル                         | 状態  |
+| -------- | -------------------------------- | -------------------------------- | ----- |
+| USER-001 | ケアマネジャー向け操作マニュアル | manuals/care-manager-manual.md   | Draft |
+| USER-002 | 施設職員向け操作マニュアル       | manuals/facility-staff-manual.md | Draft |
+| USER-003 | システム管理者向け操作マニュアル | manuals/administrator-manual.md  | Draft |
+
+## 7. 開発・運用・保守
+
+| 文書ID  | 文書名称             | ファイル                        | 状態  |
+| ------- | -------------------- | ------------------------------- | ----- |
+| OPS-001 | 開発環境構築手順書   | operations/development-setup.md | Draft |
+| OPS-002 | デプロイ手順書       | operations/deployment-guide.md  | Draft |
+| OPS-003 | 運用・保守マニュアル | operations/operations-manual.md | Draft |
+| OPS-004 | 障害対応マニュアル   | operations/troubleshooting.md   | Draft |
+
+## 8. 品質管理
+
+| 文書ID | 文書名称             | ファイル                      | 状態  |
+| ------ | -------------------- | ----------------------------- | ----- |
+| QA-001 | テスト仕様書         | quality/test-specification.md | Draft |
+| QA-002 | テスト結果報告書     | quality/test-results.md       | Draft |
+| QA-003 | 品質評価報告書       | quality/quality-report.md     | Draft |
+| QA-004 | 既知の制約・課題一覧 | quality/known-issues.md       | Draft |
+
+## 9. プロジェクト管理
+
+| 文書ID   | 文書名称         | ファイル                          | 状態  |
+| -------- | ---------------- | --------------------------------- | ----- |
+| MGMT-001 | 改善バックログ   | management/improvement-backlog.md | Draft |
+| MGMT-002 | 開発ロードマップ | management/development-roadmap.md | Draft |
+| MGMT-003 | 変更履歴         | management/changelog.md           | Draft |
+
+## 10. 品質検証ベースライン
+
+検証日：2026-12-03
+
+| 検証項目                 | 結果                           |
+| ------------------------ | ------------------------------ |
+| Frontend自動テスト       | 407 / 407 PASS                 |
+| Backend単体テスト        | 148 / 148 PASS                 |
+| 自動テスト合計           | 555 / 555 PASS                 |
+| Frontend Lint            | PASS                           |
+| Frontend Build           | PASS（バンドルサイズ警告あり） |
+| Backend Lint             | PASS（未使用import警告3件）    |
+| Backend Build            | PASS                           |
+| CORS実通信検証           | PASS                           |
+| ログアウト動作検証       | PASS（開発者報告）             |
+| ユーザー切り替え動作検証 | PASS（開発者報告）             |
+| PostgreSQL結合テスト     | 今回未実施                     |
+| E2Eテスト                | 今回未実施                     |
+| 実HTTP 429ブラウザ検証   | 今回未実施                     |
+
+## 11. 既存参考資料
+
+- リポジトリ直下 README.md
+- backend/README.md
+- frontend/README.md
+- MANUAL-01-5-1：全画面・コンポーネント仕様の統合.pdf
+- MANUAL-01-5-1：全画面・コンポーネント仕様の統合\_02.pdf
+- care-facility-dx-quality-report.pptx
+
+## 12. 変更履歴
+
+| バージョン | 更新日     | 変更内容                       |
+| ---------- | ---------- | ------------------------------ |
+| 0.1.0      | 2026-12-03 | ドキュメント管理台帳の新規作成 |

@@ -1,0 +1,137 @@
+# Care Facility DX テスト仕様書
+
+| 項目 | 内容 |
+|---|---|
+| 文書ID | QA-001 |
+| バージョン | 0.1.0 |
+| 作成日 | 2026-12-04 |
+| 状態 | Draft |
+| 基準コミット | `0754a650481d1fc8f47edb45a648e72eb3a0b82e` |
+
+## 1. 目的・適用範囲
+
+対象は基準コミットのCare Facility DX。SPEC-004〜011、USER-001〜003、OPS-001〜004と整合する回帰・異常系・境界・認可・実DB・運用試験の計画を定義する。以下のテストケースIDは文書化時に新規採番した観点単位であり、既存の個別it/test関数と1対1に対応しない。実行済みの判定はQA-002を参照する。
+
+## 2. 環境・前提
+
+Windows / PowerShell 5.1、Node 24.x、npm、Docker PostgreSQL 17。FrontendはVitest/jsdom/Testing Library、BackendはJest、結合は専用DB。実行前にGitコミット・依存・接続先を確認する。開発DB・本番DBに対して結合テストのfixture作成や削除を行わない。個人情報を含まないテストデータを使用する。`.env.test.local` の実値や認証情報を証跡へ含めない。接続先確認・実行条件は[開発環境構築手順書](../operations/development-setup.md)参照。
+
+## 3. 判定基準
+
+PASS=期待値と実測が一致、FAIL=不一致、未実施=試験なし、未確認=証跡不足。対象コミット違いは過去実績として別管理。実際のHTTP応答・DB保存値・画面を必要に応じ照合し、テスト件数は自動試験と手動操作を合算しない。全件成功率はコードカバレッジと異なる。重大な認可・データ整合性障害はリリース前に評価する。
+
+## 4. テスト観点管理台帳（計画）
+
+| ID | 観点 | 前提 | 操作 | 期待結果 | 試験種別 |
+|---|---|---|---|---|---|
+| TC-001 | 認証 | 有効なACTIVEテストユーザー | ログインし /auth/me を確認 | 200、JWT取得、ロール別ホーム | 自動/ブラウザ |
+| TC-002 | 認証 | 誤ったパスワード・停止ユーザー・期限切れJWT | login/me を個別に呼ぶ | 401、保護データ非表示 | API/E2E |
+| TC-003 | 認可 | 未ログイン・非ADMIN | 保護画面と管理画面に遷移 | RequireAuth/RequireAdminの制御、APIでも拒否 | 自動/API |
+| TC-004 | 認可 | 別施設・別案件・別問い合わせのID | 読み取り/更新を試す | 各APIの403/404、データ不変 | API/実DB |
+| TC-005 | 施設検索 | テスト施設と複数条件 | 検索・条件クリア・ページ移動 | 条件一致、ページ20件、停止施設非表示 | ブラウザ/API |
+| TC-006 | 施設基本情報 | 所属施設・管理者・非所属職員 | 基本情報を変更して再取得 | 許可者のみ保存、必須項目検証 | API/ブラウザ |
+| TC-007 | 空床情報 | AVAILABLE/FEW/FULL/UNKNOWN等 | 空き数・入居日を保存 | 正規化・範囲・更新者情報を確認 | API/実DB |
+| TC-008 | 施設料金・受入条件 | 境界・逆転・負値・正常値 | 料金/要介護度/対応可否を更新 | 不正を拒否、正常値保存 | API/ブラウザ |
+| TC-009 | 施設医療対応 | 医療マスター・既存設定 | 対応可否を全置換、全解除も試す | 定義に従い保存、全解除は現行制約を確認 | API/実DB |
+| TC-010 | 管理者 | ACTIVE/INACTIVE施設 | 一覧、詳細、利用停止/再開 | 一覧に両方、一般検索は停止施設除外 | API/ブラウザ |
+| TC-011 | 案件新規・一覧 | CARE_MANAGER | 任意項目で案件登録、一覧・詳細 | 作成成功、所有者限定 | API/ブラウザ |
+| TC-012 | 利用者条件 | 案件と既存条件 | 年代・要介護度・予算・その他条件保存 | 再表示で保存値と一致 | API/実DB |
+| TC-013 | 案件医療条件 | 既存条件あり | 必須/希望、補足を保存、失敗を再現 | 有効項目反映、途中失敗時の原子性評価 | API/実DB |
+| TC-014 | マッチング | 適合・不適合施設と条件 | POST matching、GET candidates | 必須条件・加点・履歴保持と並び順を仕様照合 | 自動/API/実DB |
+| TC-015 | 問い合わせ作成 | 通常施設・候補施設 | 件名/本文/関連IDを送信 | 関連と初回メッセージ保存、無効入力拒否 | API/実DB |
+| TC-016 | 重複問い合わせ | 同一候補施設に進行中問い合わせ | 同時に作成を試行 | 部分一意制約により重複拒否、409 | 自動/実DB |
+| TC-017 | ステータス遷移 | 各ロール・5状態 | 許可/禁止遷移を実行 | 許可操作のみ更新、禁止403、履歴生成 | 自動/API |
+| TC-018 | 返信境界 | 空白、改行、2000/2001文字、日本語・絵文字 | 返信を入力してAPI送信 | 正規化後1〜2000文字、内部改行保持、範囲外400 | 自動/API |
+| TC-019 | 返信異常系 | 通信遮断と再取得失敗 | 送信失敗、送信成功後GET失敗 | 失敗入力保持、成功後クリア・再読込案内 | 自動/ブラウザ |
+| TC-020 | 排他・画面切替 | 返信/状態更新中・別問い合わせ | 同時操作と遷移を試す | 排他、古い取得結果で上書きしない | 自動/ブラウザ |
+| TC-021 | 既読精度 | 同一ミリ秒の異なるDB時刻 | readを新旧順・同時実行 | マイクロ秒維持、既読時刻後退なし、一意行 | 実DB |
+| TC-022 | 未読分離 | 異なるユーザー/施設・自分の送信 | 未読集計とread | 対象範囲のみ集計、他ユーザーに影響なし | 実DB/API |
+| TC-023 | 未読通知 | 初回、件数増、同数最新日時変化 | サマリーを順次取得 | 初回通知なし、条件一致で通知、6秒で閉じる | 自動/ブラウザ |
+| TC-024 | 未読通信制御 | 非表示、オフライン、復帰、中断 | DevTools/テストで状態変更 | 停止・通信中断・復帰、同時1件 | 自動/ブラウザ |
+| TC-025 | 未読再試行 | 一時失敗、429、401/403、致命的エラー | レスポンスを模擬、復帰を試す | 60/120/240/300秒、429指定尊重、停止分類 | 自動/ブラウザ |
+| TC-026 | CORS | 許可Origin・許可外Origin | GETとOPTIONS、Retry-After公開確認 | 許可範囲とヘッダーがSPEC-007に一致 | HTTP/ブラウザ |
+| TC-027 | セッション切替 | ログアウト、別ユーザー | 再ログイン・Network確認 | 旧ユーザー情報/通信が残らない、再取得 | ブラウザ |
+| TC-028 | 回帰 | 対象コミットと依存固定 | FE/BE lint、build、test | エラー0、全テスト成功、警告記録 | 自動 |
+| TC-029 | 本番疎通 | 承認済み検証環境・テストデータ | デプロイ後の主要操作・権限確認 | 正常処理・権限拒否・ログ確認 | E2E |
+| TC-030 | 負荷・可用性 | NFR暫定条件・隔離環境 | 検索/更新/マッチング/ポーリング測定 | p95・エラー率・稼働率を記録、目標は承認後判定 | 性能 |
+| TC-031 | 復旧・セキュリティ | 隔離環境・承認済み手順 | バックアップ復元・権限/秘密/依存監査 | 復元整合性・RTO/RPO実測・リスク記録 | 運用 |
+| TC-032 | 互換性・アクセシビリティ | 対象ブラウザ/端末と操作支援 | キーボード、画面幅、読み上げを確認 | 操作可能性・課題記録、適合は別評価 | 手動 |
+
+## 5. 既存自動テストファイル台帳
+
+ファイル一覧の確認に基づく。本文を全件精査したものではなく、個別アサーション・実行件数・ケース対応は未確認。Frontend 13ファイル、Backend単体6ファイル。実DB4スイートは11月30日報告書で確認した観点名でありファイルパスは未取得。
+
+| ID | 区分 | パス |
+|---|---|---|
+| TF-001 | Frontend | frontend/src/features/admin/components/RequireAdmin.test.tsx |
+| TF-002 | Frontend | frontend/src/features/auth/components/RequireAuth.test.tsx |
+| TF-003 | Frontend | frontend/src/features/inquiries/api/get-inquiry-unread-summary.test.ts |
+| TF-004 | Frontend | frontend/src/features/inquiries/components/InquiryMessageForm.test.tsx |
+| TF-005 | Frontend | frontend/src/features/inquiries/components/InquiryStatusForm.test.tsx |
+| TF-006 | Frontend | frontend/src/features/inquiries/components/InquiryUnreadNotifier.test.tsx |
+| TF-007 | Frontend | frontend/src/features/inquiries/utils/inquiry-message.test.ts |
+| TF-008 | Frontend | frontend/src/features/inquiries/utils/inquiry-message-send-error.test.ts |
+| TF-009 | Frontend | frontend/src/features/inquiries/utils/inquiry-status-update-error.test.ts |
+| TF-010 | Frontend | frontend/src/features/inquiries/utils/inquiry-unread-detection.test.ts |
+| TF-011 | Frontend | frontend/src/features/inquiries/utils/inquiry-unread-error.test.ts |
+| TF-012 | Frontend | frontend/src/features/inquiries/utils/inquiry-unread-polling.test.ts |
+| TF-013 | Frontend | frontend/src/router/index.test.tsx |
+| TF-014 | Backend単体 | backend/src/app.controller.spec.ts |
+| TF-015 | Backend単体 | backend/src/modules/care-managers/care-managers.service.spec.ts |
+| TF-016 | Backend単体 | backend/src/modules/facilities/facilities.service.spec.ts |
+| TF-017 | Backend単体 | backend/src/modules/inquiries/inquiries.service.spec.ts |
+| TF-018 | Backend単体 | backend/src/modules/inquiries/dto/create-inquiry-message.dto.spec.ts |
+| TF-019 | Backend単体 | backend/src/modules/placement-cases/placement-cases.service.spec.ts |
+
+| 種別 | 過去の件数 |
+|---|---|
+| DB接続 | 8 |
+| Migration | 6 |
+| fixture | 11 |
+| 既読 | 51 |
+
+## 6. 実行手順
+
+OPS-001に従い依存導入・環境変数・専用DBを準備。次のコマンドは再試験時に実行するもので、今回実行していない。
+
+```powershell
+cd C:\Users\user\care-facility-dx\frontend
+npm.cmd run lint
+npm.cmd run build
+npm.cmd run test
+cd ..\backend
+npm.cmd run lint
+npm.cmd run build
+npm.cmd run test -- --runInBand
+# 専用テストDBの接続先と設定を確認してからのみ実行
+npm.cmd run test:integration
+# E2Eは対象環境とfixture安全性を確認して別途実行
+# npm.cmd run test:e2e
+```
+
+各コマンドの終了コード・実行日時・件数・警告・対象コミットを保存する。既存テストが本番DBへ接続しないことを設定本文で確認してから実行する。単体テスト・結合テストの設定全文は未確認。
+
+## 7. 証跡テンプレート
+
+```markdown
+### TC-xxx 実行記録
+- 実行日・担当・コミット：
+- 環境・DB接続先（秘密を除く）：
+- 前提・入力：
+- 操作：
+- 期待値：
+- 実測値：
+- 判定：PASS / FAIL / 未実施 / 未確認
+- ログ・画像・関連不具合：
+- 再試験：
+```
+
+## 8. 関連文書・根拠
+
+[API仕様書](../specifications/api-specification.md)、[非機能要件仕様書](../specifications/non-functional-requirements.md)、[エラー処理仕様書](../specifications/error-handling.md)、[テスト結果報告書](test-results.md)、[既知の課題一覧](known-issues.md)。根拠：2026-12-03 Frontendファイル一覧、2026-12-04 APIソース・運用情報、既存仕様書、2026-11-30品質検証報告書。実行対象の全個別テスト本文と網羅率は未取得。
+
+## 変更履歴
+
+| バージョン | 日付 | 内容 |
+|---|---|---|
+| 0.1.0 | 2026-12-04 | 初版。既存証跡・静的調査を整理。新規試験なし。 |
