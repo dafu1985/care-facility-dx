@@ -3,13 +3,13 @@
 | 項目 | 内容 |
 |---|---|
 | 文書ID | SPEC-006 |
-| バージョン | 0.2.0 |
-| 更新日 | 2026-12-04 |
+| バージョン | 0.3.0 |
+| 更新日 | 2026-12-07 |
 | 状態 | Draft |
-| 基準コミット | STEP 41検証済み作業ツリー（基点51cb73a、製品コミット未確定） |
+| 基準コミット | `7d41465` |
 
 ## 1. 対象・根拠
-非テストTSX 36ファイルを台帳化する。うち33ファイルは今回または先行抽出の本文を確認。App.tsx、main.tsx、router/index.tsxは台帳・先行ルート調査に基づく概要のみ。API/型の本文、Backend認可、DB制約、実行結果は本書で新規検証していない。Props/Stateはソースの宣言を記録し、型推論を無理に確定しない。
+非テストTSXの既存36ファイルとRequireCareManagerを台帳化する（計37）。うち33ファイルは今回または先行抽出の本文を確認。App.tsx、main.tsx、router/index.tsxは台帳・先行ルート調査に基づく概要のみ。API/型の本文、Backend認可、DB制約、実行結果は本書で新規検証していない。Props/Stateはソースの宣言を記録し、型推論を無理に確定しない。
 
 根拠：2026-12-03の抽出ログ 065732（台帳）、070533（6ファイル）、070912（8）、074316（9）、074857（5）、031932・045609（共通5）。先行SPEC-004/005および品質検証を補助資料とする。
 
@@ -25,7 +25,10 @@ flowchart TD
   N --> H[AppHeader]
   N --> V[AppNavigation]
   N --> O[Outlet]
-  O --> P[HomePage / 業務画面]
+  O --> P[HomePage / その他業務画面]
+  O --> C[RequireCareManager]
+  C --> Q[案件5画面]
+  Q --> API
   O --> G[RequireAdmin]
   G --> M[管理者施設画面]
   P --> API[Feature API / Axios]
@@ -71,6 +74,7 @@ flowchart TD
 | CMP-034 | `features/placement-cases/pages/PlacementCaseListPage.tsx` | Page | SCR-008 | 本文 |
 | CMP-035 | `main.tsx` | Entry/Router | 共通 | 一覧・先行調査 |
 | CMP-036 | `router/index.tsx` | Entry/Router | 共通 | 一覧・先行調査 |
+| CMP-037 | `features/auth/components/RequireCareManager.tsx` | Guard | SCR-008〜012 | STEP 42-A修正ソース |
 
 ## 4. 個別コンポーネント設計
 以下のState/Props/イベント宣言はソース抽出値。ローカル関数一覧には表示補助・内部コンポーネントも含む。専用テストなしは網羅的なテスト不在を意味しない。
@@ -103,15 +107,14 @@ flowchart TD
 
 ### CMP-003 AppNavigation
 
-ホーム、施設探し案件、施設検索、問い合わせへの共通導線。ロール別非表示は行わない。
+ホーム、施設検索、問い合わせは共通表示。施設探し案件はgetMe()でCARE_MANAGERを確認した場合のみ表示し、取得中・失敗時は非表示とする。
 
 - パス：`frontend/src/components/layout/AppNavigation.tsx`
-- Hooks：useLocation、useNavigate
-- API直接依存：なし
-- Props：明示的なProps型宣言なし（内部のインラインPropsは後述）。
-- State/Ref：宣言なし。
-- 関数・イベント（抽出）：isActive
-- 同名テスト：一覧上なし。関連テストは第7章参照。
+- Hooks：useLocation、useNavigate、useEffect、useState
+- API直接依存：getMe（GET /auth/me）
+- Props：なし。State：role（UserRole | null、初期null）。
+- 関数・イベント：isActive、navigate、非同期取得（破棄後のstate更新抑制）。
+- 同名テスト：AppNavigation.test.tsx（6件）。
 
 ### CMP-004 AuthenticatedLayout
 
@@ -930,8 +933,12 @@ APIファイル 34件（共通クライアント含む）。型定義 12件。AP
 - `frontend/src/features/placement-cases/types/client-condition.ts`
 - `frontend/src/features/placement-cases/types/placement-case.ts`
 
+### STEP 42-A追加：CMP-037 RequireCareManager
+
+`frontend/src/features/auth/components/RequireCareManager.tsx`。Propsはchildren: ReactNode。useStateでuser（AuthMeResponse | null）、isLoading、hasErrorを保持。useEffectでgetMe()を実行し、cancelledフラグで破棄後のstate更新を抑止する（通信自体の中断ではない）。確認中・取得失敗時はメッセージのみ表示。非CARE_MANAGERはNavigate to="/" replace、CARE_MANAGERのみchildrenを返す。Routerの案件5画面に適用。RequireAuthとBackend認可は維持する。ナビ・ガードで個別にgetMe()を呼ぶため通信が追加される。共通認証Context化は未実施。
+
 ## 7. テスト対応
-STEP 41最終Frontend 407件/13ファイルPASS。施設ホーム・一覧専用のFrontend自動テストは未追加。
+STEP 41最終Frontend 407件/13ファイルPASS。STEP 42-Aは429件/15ファイルPASS（純増22）。施設ホーム・一覧専用のFrontend自動テストは未追加。
 
 - `frontend/src/features/admin/components/RequireAdmin.test.tsx`
 - `frontend/src/features/auth/components/RequireAuth.test.tsx`
@@ -945,7 +952,9 @@ STEP 41最終Frontend 407件/13ファイルPASS。施設ホーム・一覧専用
 - `frontend/src/features/inquiries/utils/inquiry-unread-detection.test.ts`
 - `frontend/src/features/inquiries/utils/inquiry-unread-error.test.ts`
 - `frontend/src/features/inquiries/utils/inquiry-unread-polling.test.ts`
-- `frontend/src/router/index.test.tsx`
+- `frontend/src/router/index.test.tsx`（43件、案件5ルートのガード確認を追加）
+- `frontend/src/components/layout/AppNavigation.test.tsx`（6件）
+- `frontend/src/features/auth/components/RequireCareManager.test.tsx`（11件）
 
 ## 8. 既知の確認事項・改善候補
 | ID | 内容 |
@@ -976,3 +985,4 @@ SPEC-004 画面仕様書、SPEC-005 画面遷移、SPEC-007 API仕様書（予�
 |---|---|---|
 | 0.1.0 | 2026-12-03 | 初版Draft。36ファイル台帳、33ファイル本文に基づく詳細、横断仕様、関連API・型・テスト一覧。 |
 | 0.2.0 | 2026-12-04 | STEP 41：施設ダッシュボード・未返信検索対応 |
+| 0.3.0 | 2026-12-07 | STEP 42-A：AppNavigationとRequireCareManager設計・テスト |

@@ -3,10 +3,11 @@
 | 項目 | 内容 |
 |---|---|
 | 文書ID | SPEC-009 |
-| バージョン | 0.1.0 |
+| バージョン | 0.2.0 |
 | 作成日 | 2026-12-04 |
+| 更新日 | 2026-12-07 |
 | 状態 | Draft |
-| 基準コミット | `0754a650481d1fc8f47edb45a648e72eb3a0b82e` |
+| 基準コミット | `7d41465` |
 | 対象 | Care Facility DX |
 
 ## 1. 適用範囲・根拠
@@ -17,7 +18,7 @@
 
 ```mermaid
 flowchart TD
-  UI[Frontend] --> FE[RequireAuth / RequireAdmin]
+  UI[Frontend] --> FE[RequireAuth / RequireAdmin / RequireCareManager]
   FE --> HTTP[Axios Bearer JWT]
   HTTP --> JWT[JwtAuthGuard / JwtStrategy]
   JWT --> ROLE[RolesGuard / Roles metadata]
@@ -165,14 +166,18 @@ CARE_MANAGER用APIはC/Aを許可するが、本人userIdに紐づくcare_manage
 | LoginPage | login、アクセストークン保存、ホームへreplace |
 | RequireAuth | 保存トークンの有無を判定、なしなら/loginへreplace。期限・署名の検証はしない |
 | RequireAdmin | getMeでADMIN判定、非ADMINはホームへreplace、取得失敗はエラー表示 |
+| RequireCareManager | getMeでCARE_MANAGER判定、非CARE_MANAGERはホームへreplace、確認中・失敗時は子画面非表示 |
+| AppNavigation | getMeのroleで案件メニューを制御。確認中・失敗・非CARE_MANAGERでは非表示 |
 | HomePage | getMe後ロール別ダッシュボード、FACILITYはfacilityId必須 |
 | AppHeader / FacilityDashboardPage | removeAccessToken、/loginへreplace |
 | AuthenticatedLayout | 共通ナビゲーション・未読通知 |
 | api-client.ts | Axios request interceptorで保存JWTをBearerとして追加 |
 
-保存先はlocalStorage（accessToken）。共通の401レスポンスインターセプター、期限による自動更新、タブ間ログアウト同期は現行調査で確認されない。画面メニューの表示はAPI権限を意味しない。ログアウトはブラウザ内トークン削除であり、発行済みJWTのサーバー失効ではない。
+保存先はlocalStorage（accessToken）。共通の401レスポンスインターセプター、期限による自動更新、タブ間ログアウト同期は現行調査で確認されない。案件関連5ルートはRequireAuthに加えてRequireCareManagerで保護する。画面メニューの表示はAPI権限を意味しない。BackendのJWT・RolesGuard・案件所有者確認を維持する。ログアウトはブラウザ内トークン削除であり、発行済みJWTのサーバー失効ではない。
 
 未読通知は401/403で停止して未読情報をクリアし、アンマウント時は通信とタイマーを解除する。これはシステム全体の自動ログアウトとは異なる。
+
+STEP 42-Aの開発環境でFrontend429件（追加22件）・手動18件成功。全ロール全APIの実HTTP認可試験・本番再確認は未実施。
 
 ## 10. エラーと公開範囲
 
@@ -240,3 +245,4 @@ Backend（backend/src相対）：`modules/auth/auth.controller.ts`、`auth.servi
 | Version | Date | 内容 |
 |---|---|---|
 | 0.1.0 | 2026-12-04 | 初版Draft、34 APIのロール・リソース認可整理 |
+| 0.2.0 | 2026-12-07 | STEP 42-A：案件ルートのFrontend認可仕様 |

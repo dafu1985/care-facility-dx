@@ -3,10 +3,11 @@
 | 項目 | 内容 |
 |---|---|
 | 文書ID | MGMT-003 |
-| バージョン | 0.2.0 |
+| バージョン | 0.3.0 |
 | 作成日 | 2026-12-04 |
+| 更新日 | 2026-12-07 |
 | 状態 | Draft |
-| 基準コミット | `0754a650481d1fc8f47edb45a648e72eb3a0b82e` |
+| 基準コミット | `7d41465` |
 
 ## 1. 適用範囲
 
@@ -99,11 +100,15 @@
 | CHG-081 | `0095d5d` | 2026-11-30T15:55:14+09:00 | feat: improve inquiry unread polling and read status reliability | 件名確認 |
 | CHG-082 | `6089a82` | 2026-12-01T00:06:59+09:00 | fix: restore admin facility detail route and add routing tests | 件名確認 |
 | CHG-083 | `0754a65` | 2026-12-03T13:24:15+09:00 | fix: expose Retry-After header and extend unread polling tests | 件名確認 |
+| CHG-084 | `51cb73a` | 2026-12-04T13:41:50+09:00 | docs: add comprehensive system documentation and user manuals | 件名確認 |
+| CHG-085 | `350d693` | 2026-12-04T16:39:36+09:00 | feat: redesign facility dashboard and add unanswered inquiry filtering | 件名確認 |
+| CHG-086 | `68e7529` | 2026-12-07T11:11:53+09:00 | docs: update specifications and manuals for facility dashboard redesign | 件名確認 |
+| CHG-087 | `7d41465` | 2026-12-07T12:34:58+09:00 | fix: restrict placement case access to care managers | 件名確認 |
 
 ## 3. 履歴取得上の制約
 
-- 取得コミット：83件。文字化けしていた13件はUTF-8再取得により修正済み。
-- 原文確認は2026-12-04に実施済み。PowerShellでは次のようにUTF-8で再取得する。現在のファイルは変更しない。
+- 取得コミット：87件（既存83件＋今回取得4件）。文字化けしていた13件はUTF-8再取得により修正済み。
+- 原文確認は2026-12-04、追記4件は2026-12-07の取得ログ（%aI：著者日時）による。PowerShellでは次のようにUTF-8で再取得する。現在のファイルは変更しない。
 
 ```powershell
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -122,10 +127,12 @@ git -c i18n.logOutputEncoding=UTF-8 log --reverse --date=iso-strict --format="%h
 | 0095d5d | 未読ポーリング・既読信頼性。旧検証568件成功（実DB76件含む） |
 | 6089a82 | 管理者施設詳細ルート復旧・ルーティングテスト |
 | 0754a65 | Retry-After公開ヘッダーとテスト拡充。報告済み単体/FE計555件成功、実DB再試験なし |
+| 350d693 | STEP 41：Frontend407、Backend157、実DB89、計653件成功 |
+| 7d41465 | STEP 42-A：Frontend429件、開発環境手動18件成功。Backend・実DB再試験なし |
 
-## 5. 文書整備とSTEP 41（追記）
+## 5. 文書整備とSTEP 41・42-A（追記）
 
-2026-12-04：文書コミット51cb73a（docs: add comprehensive system documentation and user manuals）がmain/origin/mainで同期済み。STEP 41は施設ダッシュボード改修、未返信検索、653件成功。製品コミット未確定。上記83件は旧基準の取得済み台帳として保持し、次回Gitログ取得時に実日時・ハッシュで追記する。
+STEP 41は製品 `350d693`、文書 `68e7529` が確定し、main/origin/main同期を確認済み。STEP 42-Aは製品 `7d41465` が2026-12-07に確定。今回の取得ログはこのコミットまで。今回の文書コミットおよびPush・本番反映は未確認。
 
 ## 6. 関連文書
 
@@ -137,3 +144,4 @@ git -c i18n.logOutputEncoding=UTF-8 log --reverse --date=iso-strict --format="%h
 |---|---|---|
 | 0.1.0 | 2026-12-04 | 初版。既存資料に基づく整理。 |
 | 0.2.0 | 2026-12-04 | STEP 41検証記録追記（コミット台帳は旧基準保持） |
+| 0.3.0 | 2026-12-07 | STEP 41確定履歴とSTEP 42-Aを追記、台帳87件 |

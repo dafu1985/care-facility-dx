@@ -3,10 +3,11 @@
 | 項目 | 内容 |
 |---|---|
 | 文書ID | QA-001 |
-| バージョン | 0.2.0 |
+| バージョン | 0.3.0 |
 | 作成日 | 2026-12-04 |
+| 更新日 | 2026-12-07 |
 | 状態 | Draft |
-| 基準コミット | STEP 41検証済み作業ツリー（基点51cb73a、製品コミット未確定） |
+| 基準コミット | `7d41465` |
 
 ## 1. 目的・適用範囲
 
@@ -59,10 +60,13 @@ PASS=期待値と実測が一致、FAIL=不一致、未実施=試験なし、未
 | TC-033 | 未返信検索 | 最新通常MESSAGEの送信者・状態・日時 | SQL共通判定・返信前後・SYSTEM除外 | 集計と一覧一致 | 実DB |
 | TC-034 | 検索条件 | statuses/unanswered・不正値 | DTO検証 | 正常変換・不正拒否 | 単体 |
 | TC-035 | 認可・ページ | 他施設・20件超 | 絞り込み後のtotalとページ | 対象範囲と件数一致 | 実DB |
+| TC-036 | 案件ナビ | 全ロール・取得待機/失敗 | AppNavigation表示・遷移・破棄 | ケアマネのみ案件メニューを表示、他メニュー維持 | 自動/手動 |
+| TC-037 | 案件ガード | 全ロール・取得待機/失敗 | RequireCareManager・履歴置換・破棄 | 許可ロールのみ子画面、他はホームまたはエラー | 自動/手動 |
+| TC-038 | 案件ルート | 案件関連5画面 | Routerのガード構成確認 | 5ルートすべてRequireCareManager適用 | 自動 |
 
 ## 5. 既存自動テストファイル台帳
 
-ファイル一覧の確認に基づく。本文を全件精査したものではなく、個別アサーション・実行件数・ケース対応は未確認。Frontend 13ファイル、Backend単体7ファイル。STEP 41実DB5スイート（新規1）。実DB4スイートは11月30日報告書で確認した観点名でありファイルパスは未取得。
+ファイル一覧の確認に基づく。本文を全件精査したものではなく、個別アサーション・実行件数・ケース対応は未確認。STEP 42-A Frontend 15ファイル、Backend単体7ファイル（STEP 41）。STEP 41実DB5スイート（新規1）。実DB4スイートは11月30日報告書で確認した観点名でありファイルパスは未取得。
 
 | ID | 区分 | パス |
 |---|---|---|
@@ -87,6 +91,8 @@ PASS=期待値と実測が一致、FAIL=不一致、未実施=試験なし、未
 | TF-019 | Backend単体 | backend/src/modules/placement-cases/placement-cases.service.spec.ts |
 | TF-020 | Backend単体 | backend/src/modules/inquiries/dto/inquiry-search.dto.spec.ts |
 | TF-021 | 実DB結合 | backend/test/integration/inquiry-unanswered.integration-spec.ts |
+| TF-022 | Frontend | frontend/src/components/layout/AppNavigation.test.tsx |
+| TF-023 | Frontend | frontend/src/features/auth/components/RequireCareManager.test.tsx |
 
 | 種別 | 過去の件数 |
 |---|---|
@@ -94,6 +100,8 @@ PASS=期待値と実測が一致、FAIL=不一致、未実施=試験なし、未
 | Migration | 6 |
 | fixture | 11 |
 | 既読 | 51 |
+
+STEP 42-Aの純増22件：TC-036の6件、TC-037の11件、TC-038の5件（既存TF-013は38→43件）。手動受入18項目の実績はQA-002。非許可ロールによる全5ルートの実ブラウザ直接入力は未完了（一覧・新規のみ実施）。
 
 ## 6. 実行手順
 
@@ -141,3 +149,4 @@ npm.cmd run test:integration
 |---|---|---|
 | 0.1.0 | 2026-12-04 | 初版。既存証跡・静的調査を整理。新規試験なし。 |
 | 0.2.0 | 2026-12-04 | STEP 41：施設ダッシュボード・未返信検索対応 |
+| 0.3.0 | 2026-12-07 | STEP 42-A：ロール制御の回帰試験観点・ファイル追加 |

@@ -3,9 +3,9 @@
 | 項目 | 内容 |
 |---|---|
 | 文書ID | SPEC-004 |
-| バージョン | 0.2.0 |
-| 更新日 | 2026-12-04 |
-| 対象コミット | STEP 41検証済み作業ツリー（基点51cb73a、製品コミット未確定） |
+| バージョン | 0.3.0 |
+| 更新日 | 2026-12-07 |
+| 対象コミット | `7d41465` |
 | 状態 | Draft |
 
 ## 1. 対象と確認範囲
@@ -23,11 +23,11 @@
 | SCR-005 | 施設検索 | `/facilities` | FacilitySearchPage | RequireAuth |
 | SCR-006 | 施設詳細 | `/facilities/:facilityId` | FacilityDetailPage | RequireAuth |
 | SCR-007 | 問い合わせ作成 | `/facilities/:facilityId/inquiry` | InquiryCreatePage | RequireAuth |
-| SCR-008 | 施設探し案件一覧 | `/placement-cases` | PlacementCaseListPage | RequireAuth |
-| SCR-009 | 案件作成 | `/placement-cases/new` | PlacementCaseCreatePage | RequireAuth |
-| SCR-010 | 利用者条件編集 | `/placement-cases/:placementCaseId/conditions` | ClientConditionEditPage | RequireAuth |
-| SCR-011 | 医療要件編集 | `/placement-cases/:placementCaseId/medical-requirements` | MedicalRequirementsEditPage | RequireAuth |
-| SCR-012 | 案件詳細 | `/placement-cases/:placementCaseId` | PlacementCaseDetailPage | RequireAuth |
+| SCR-008 | 施設探し案件一覧 | `/placement-cases` | PlacementCaseListPage | RequireAuth + RequireCareManager |
+| SCR-009 | 案件作成 | `/placement-cases/new` | PlacementCaseCreatePage | RequireAuth + RequireCareManager |
+| SCR-010 | 利用者条件編集 | `/placement-cases/:placementCaseId/conditions` | ClientConditionEditPage | RequireAuth + RequireCareManager |
+| SCR-011 | 医療要件編集 | `/placement-cases/:placementCaseId/medical-requirements` | MedicalRequirementsEditPage | RequireAuth + RequireCareManager |
+| SCR-012 | 案件詳細 | `/placement-cases/:placementCaseId` | PlacementCaseDetailPage | RequireAuth + RequireCareManager |
 | SCR-013 | 管理者用施設一覧 | `/admin/facilities` | AdminFacilitiesPage | RequireAuth + RequireAdmin |
 | SCR-014 | 管理者用施設詳細 | `/admin/facilities/:facilityId` | AdminFacilityDetailPage | RequireAuth + RequireAdmin |
 
@@ -35,18 +35,20 @@
 
 ## 3. 共通レイアウト
 
-認証後はAuthenticatedLayoutを共有する。共通ナビゲーションは次の4項目を持つ。
+認証後はAuthenticatedLayoutを共有する。共通ナビゲーションは次の項目を持つ。施設探し案件のみCARE_MANAGER限定。
 
 | 表示ラベル | 遷移先 |
 |---|---|
 | ホーム | `/` |
-| 施設探し案件 | `/placement-cases` |
+| 施設探し案件（CARE_MANAGERのみ） | `/placement-cases` |
 | 施設検索 | `/facilities` |
 | 問い合わせ | `/inquiries` |
 
-ホームは完全一致、その他はpathnameの前方一致で選択状態を判定する。ナビゲーションはロールで絞り込まれていない。表示されることは操作権限を保証しない。画面幅に応じてボタンの寸法が変化し、折り返し表示する。
+ホームは完全一致、その他はpathnameの前方一致で選択状態を判定する。getMe()でCARE_MANAGERを確認した場合だけ案件メニューを表示する。確認中・取得失敗時は非表示。表示されることは操作権限を保証しない。画面幅に応じてボタンの寸法が変化し、折り返し表示する。
 
 未読監視は共通レイアウトで実行する。初回取得時は既存未読の新着通知を抑制する。通常取得は通信完了から30秒後。通知は6秒で自動終了する。
+
+案件5画面（SCR-008〜012）はRequireCareManagerで保護。権限確認中は「権限を確認しています...」、API失敗時は「ユーザー権限を確認できませんでした。」を表示し子画面を描画しない。非CARE_MANAGERは `/` へreplace。
 
 ## 4. ホーム画面詳細（SCR-002）
 
@@ -114,3 +116,4 @@ APIパスは `/api/v1` を省略。対応はルート名・APIファイル名か
 |---|---|---|
 | 0.1.0 | 2026-12-03 | ルート・共通ナビゲーション・ホーム詳細の初版 |
 | 0.2.0 | 2026-12-04 | STEP 41：施設ダッシュボード・未返信検索対応 |
+| 0.3.0 | 2026-12-07 | STEP 42-A：案件5ルートと共通ナビ仕様 |
