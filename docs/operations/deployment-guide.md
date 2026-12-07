@@ -5,16 +5,17 @@
 
 | 項目 | 内容 |
 |---|---|
-| バージョン | 0.1.0 |
+| バージョン | 0.2.0 |
 | 作成日 | 2026-12-04 |
+| 更新日 | 2026-12-07 |
 | 状態 | Draft |
 | 基準コミット | `0754a650481d1fc8f47edb45a648e72eb3a0b82e` |
 
-根拠：2026-12-04 11:49 JST取得の operations-source（設定19件、実行環境・環境変数名）、既存SPEC-001～011および2026-12-03品質検証記録。コマンドはWindows PowerShell向け。今回の作成ではコマンド実行・本番接続・復旧試験は行っていない。記載の手順はレビュー用であり、本番変更は承認後に実施する。
+根拠：2026-12-04 11:49 JST取得の operations-source（設定19件、実行環境・環境変数名）、既存SPEC-001～011および2026-12-03品質検証記録。コマンドはWindows PowerShell向け。初版作成時は本番未検証。STEP 42-Bで本番Migration・疎通・バックアップ設定の一部を確認（下記追記）。復元試験は未実施。記載の手順はレビュー用であり、本番変更は承認後に実施する。
 
 ## 1. 適用範囲・確認状況
 
-FrontendのVercel向けSPA rewrite、BackendのVercel/Neonを想定した設定、PostgreSQL接続方式を根拠にしたデプロイ手順案。本番のプロジェクト名、URL、契約、Git連携、Backendホスティング方式、デプロイ設定、実際のMigration適用状況は未確認。Vercel管理画面での実操作は未実施。現在の稼働を保証しない。
+FrontendのVercel向けSPA rewrite、BackendのVercel/Neonを想定した設定、PostgreSQL接続方式を根拠にしたデプロイ手順案。STEP 42-BでVercelのFrontend/Backend本番疎通、Neon production、Secret設定、Migration23件適用を確認。Vercelの実際のデプロイ識別子・稼働コミット・全ビルド設定は未照合。現在の稼働を保証しない。
 
 ## 2. 構成
 
@@ -60,7 +61,7 @@ Backendには今回の取得結果で専用vercel.jsonが見つかっていな�
 | PORT | Backend | ホスト指定、未設定時3000 |
 | NODE_ENV | Backend / CLI | 実行環境区分 |
 
-DATABASE_URLを使用する場合、DB_HOST等の個別値は接続先の決定に使われない。CLIのloggingはNODE_ENV=development時のみtrue。本番では開発用seed・管理者リセット用変数を常設しない。値をログ・画面キャプチャ・Gitに残さない。PreviewとProductionのDB、JWT秘密鍵、権限を分離する。VITE_変数変更は再ビルドを要する。
+DATABASE_URLを使用する場合、DB_HOST等の個別値は接続先の決定に使われない。CLIのloggingはNODE_ENV=development時のみtrue。本番では開発用seed・管理者リセット用変数を常設しない。値をログ・画面キャプチャ・Gitに残さない。PreviewとProductionのDB、JWT秘密鍵、権限を分離する。今回DATABASE_URLがProduction and Previewに登録されていたため実際の隔離は要確認（BL-035）。VITE_変数変更は再ビルドを要する。
 
 現行コードのクラウドDB SSL設定は `rejectUnauthorized:false`。証明書検証の保証が弱くなるため、本番運用前に接続先の要件と安全な検証設定をレビューする。ここではコード変更しない。
 
@@ -76,11 +77,23 @@ npm.cmd run migration:show
 適用はバックアップ、変更承認、互換性確認後に限る。
 
 ```powershell
-npm.cmd run migration:run
+npm.cmd run typeorm -- -d src/database/data-source.ts migration:run --transaction all
+# 終了コード0およびCOMMITを確認後
 npm.cmd run migration:show
 ```
 
 23 Migrationが設計基準。DB管理用のmigration履歴テーブルを含め、実DBの状態は別途確認。部分一意インデックス導入時は既存重複データがあると失敗し得る。失敗時に強制再実行・重複データ削除・revertを行わない。seed.tsは本番適用の安全性未確認のため手順に含めない。
+
+### STEP 42-Bで確認した本番Migration運用（次回以降の手順案）
+
+1. 対象リリースのGitコミット、Migrationファイル、互換性、ロック・停止時間を確認。旧アプリと互換性のある追加変更は原則アプリ公開前に適用し、非互換変更は段階移行を設計する。
+2. Neonの対象プロジェクト・branch・DB・直接接続ホストを照合。稼働Backendとの安全な接続先識別を行う。Secretを表示・上書きして確認しない。識別不能なら適用を中止し責任者判断へ。
+3. バックアップ・保持期間・復旧方法を確認し、変更直前の保護点を記録。書込みを調整し、Migration固有の重複・制約条件を再確認する。
+4. 管理用PowerShellセッションで一時的にDATABASE_URLを設定（既存値を退避しfinallyで復元）。接続URLは出力しない。`migration:show`の未適用名が承認済みリストと完全一致しなければ中断する。出力を機械判定する場合ANSI制御コード除去と件数・名称の両方を検証する。
+5. 上記CLIでトランザクション可能なMigrationを適用。非トランザクションDDLは別途計画。終了コード・COMMIT・履歴・物理定義を確認する。接続切断や結果不明時は再実行せずDBを照合する。
+6. APIルートだけでなく、変更対象のDB依存API・画面・主要業務を確認し、未適用・5xx・不整合があればリリース完了としない。ログは機密情報を除いて保管する。
+
+今回の実績はQA-002およびSPEC-008参照。手順の自動化・次回リリースでの再現性は未検証（BL-035）。
 
 ## 6. Backendリリース
 
@@ -111,6 +124,7 @@ Frontendプロジェクトのroot、ビルド設定、出力先distを確認。V
 | DEP-007 | 深いURLの再読込 | SPA表示 |
 | DEP-008 | 未読通知 | 初回取得、停止・再開 |
 | DEP-009 | DB | Migration状態、制約、読書き確認 |
+| DEP-010 | 案件詳細の4 GET・候補施設 | 200、条件未登録時のみ仕様上404、詳細画面表示・5xxなし |
 
 本番で書込みテストする場合は専用アカウント・データ・承認を用意し、実利用者に通知を送らない。実429発行は未検証。
 
@@ -140,3 +154,4 @@ Frontendプロジェクトのroot、ビルド設定、出力先distを確認。V
 | 日付 | 版 | 内容 |
 |---|---|---|
 | 2026-12-04 | 0.1.0 | 初版（Draft） |
+| 2026-12-07 | 0.2.0 | STEP 42-B：本番Migration適用・復旧実績と再発防止 |

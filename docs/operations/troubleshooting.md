@@ -5,16 +5,17 @@
 
 | 項目 | 内容 |
 |---|---|
-| バージョン | 0.1.0 |
+| バージョン | 0.2.0 |
 | 作成日 | 2026-12-04 |
+| 更新日 | 2026-12-07 |
 | 状態 | Draft |
 | 基準コミット | `0754a650481d1fc8f47edb45a648e72eb3a0b82e` |
 
-根拠：2026-12-04 11:49 JST取得の operations-source（設定19件、実行環境・環境変数名）、既存SPEC-001～011および2026-12-03品質検証記録。コマンドはWindows PowerShell向け。今回の作成ではコマンド実行・本番接続・復旧試験は行っていない。記載の手順はレビュー用であり、本番変更は承認後に実施する。
+根拠：2026-12-04 11:49 JST取得の operations-source（設定19件、実行環境・環境変数名）、既存SPEC-001～011および2026-12-03品質検証記録。コマンドはWindows PowerShell向け。初版作成時は本番未検証。STEP 42-Bで本番Migration・疎通・バックアップ設定の一部を確認（下記追記）。復元試験は未実施。記載の手順はレビュー用であり、本番変更は承認後に実施する。
 
 ## 1. 利用方法
 
-Windowsローカル開発と運用時の一次切り分けを対象とする。現行コードに基づく症状と一般的な調査手順を区別する。復旧操作は未実行。本番では運用責任者の承認と証跡保全を優先し、無条件の再起動・データ削除・Migration再実行を行わない。
+Windowsローカル開発と運用時の一次切り分けを対象とする。現行コードに基づく症状と一般的な調査手順を区別する。初版時点の復旧操作は未実行。STEP 42-Bでは既存Migration適用による本番復旧を確認。本番では運用責任者の承認と証跡保全を優先し、無条件の再起動・データ削除・Migration再実行を行わない。
 
 ## 2. 初動確認
 
@@ -92,6 +93,13 @@ curl.exe -i -X OPTIONS "http://localhost:3000/api/v1/inquiries/unread-summary" -
 
 候補施設は現在一致true、null、falseの順で表示される。旧候補が残ることは仕様。スコアや空床だけで入居可能を保証しない。マッチングPOST成功後のGET失敗が同じエラー表示となる場合があるので再実行前に候補を確認する。
 
+### STEP 42-B：案件詳細取得失敗（HTTP 500）
+
+- Networkで詳細・conditions・medical-requirements・candidatesの4 GETを切り分ける。conditions未登録時の404は現行仕様でnullに変換されるため、5xxと区別する。
+- candidatesの500では同時刻のBackend例外ログ、接続先、`migration:show`、information_schema.columns、pg_indexesを確認する。秘密・個人情報を記録しない。
+- 2026-12-07の実績：candidate_facility.is_current_match欠落、未適用2件、inquiry部分一意索引未作成。承認されたMigration適用でHTTP 200へ回復。例外ログは未取得のため原因は強い推定。
+- 復旧はOPS-002の接続先・保護点・重複確認・トランザクション手順に従う。手動ALTER、履歴の直接編集、無条件の再実行・revertは禁止。適用後はDB定義と本番回帰を確認する。
+
 ## 7. Build・Test
 
 Frontendで `npm.cmd run lint`、`npm.cmd run build`、`npm.cmd run test`、Backendでも各同名コマンドを実行する。過去報告ではFrontendのチャンクサイズ警告（772.81 kB）、Backendの未使用import警告3件、Jest VM Modules実験的警告があった。警告と失敗は終了コードで区別し、現時点の再現は未検証。統合/E2Eは専用DB・設定を確認するまで実行しない。
@@ -120,3 +128,4 @@ Frontendで `npm.cmd run lint`、`npm.cmd run build`、`npm.cmd run test`、Back
 | 日付 | 版 | 内容 |
 |---|---|---|
 | 2026-12-04 | 0.1.0 | 初版（Draft） |
+| 2026-12-07 | 0.2.0 | STEP 42-B：本番Migration適用・復旧実績と再発防止 |

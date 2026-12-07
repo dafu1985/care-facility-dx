@@ -3,13 +3,14 @@
 | 項目 | 内容 |
 |---|---|
 | 文書ID | SPEC-008 |
-| バージョン | 0.1.0 |
+| バージョン | 0.2.0 |
 | 作成日 | 2026-12-04 |
+| 更新日 | 2026-12-07 |
 | 状態 | Draft |
 | 基準コミット | `0754a650481d1fc8f47edb45a648e72eb3a0b82e` |
 
 ## 1. 適用範囲
-Migration 23本の up SQL を順に静的に統合した物理スキーマ設計。前回のAPIソースのEntity・AppModule・Serviceを補助根拠とする。実DBのカタログ、適用済みMigration、CLI data-source.ts、Mapper本文は未確認。実行・変更は行っていない。TypeORM管理テーブルは業務19テーブルの集計対象外。
+Migration 23本の up SQL を順に静的に統合した物理スキーマ設計。前回のAPIソースのEntity・AppModule・Serviceを補助根拠とする。初版では実DB未確認。STEP 42-Bで対象カタログ・全Migration履歴・CLI設定を確認し、既存2件を本番適用した。全カタログ・Mapper本文は未照合。TypeORM管理テーブルは業務19テーブルの集計対象外。
 
 ## 2. DB構成
 PostgreSQL / TypeORM。AppModuleでは DATABASE_URL がある場合にSSL（rejectUnauthorized: false）を使用し、それ以外は DB_HOST、DB_PORT、DB_USERNAME、DB_PASSWORD、DB_DATABASE を使用。autoLoadEntities: true、synchronize: false。実際の接続先・秘密値は記載しない。UUID既定値の uuid_generate_v4() は対応するDB関数が必要。拡張の導入状況は未確認。
@@ -689,12 +690,25 @@ Seed Migrationはcodeを競合キーに名称・表示順・有効状態・更�
 | candidate_facility | 9 | candidate_facility_id, placement_case_id, facility_id, match_score, is_current_match, created_at, updated_at |
 | inquiry_read_status | 6 | inquiry_read_status_id, inquiry_id, user_id, last_read_at, created_at, updated_at |
 
+### STEP 42-B 本番物理定義の照合（2026-12-07）
+
+2026-12-07 STEP 42-B：Neon production / neondbで未適用2件を既存Migrationにより適用（単一トランザクション、COMMIT成功）。履歴21→23件、未適用2→0件、candidate_facility 8→9列、inquiry索引3→4件。候補施設GETは500→200、案件詳細表示が回復。本番手動回帰17/17 PASS（開発者報告）。製品コード変更・再デプロイなし。
+
+| 対象 | 確認結果 |
+|---|---|
+| candidate_facility.is_current_match | boolean、NULL許容、9列目 |
+| inquiry.UQ_inquiry_active_candidate_facility | UNIQUE、candidate_facility_id IS NOT NULL、status OPEN/IN_PROGRESS/ANSWERED、既存索引3件維持 |
+| migrations | ID22 AddCandidateCurrentMatch1793930400000、ID23 AddUniqueActiveInquiryPerCandidate1793930400001 |
+| CLI | DATABASE_URL優先、synchronize:false、23ソース認識、transaction allでCOMMIT |
+
+全19業務テーブルの物理定義・UUID生成の実行試験は今回の対象外。
+
 ## 13. レビュー・改善候補
 | ID | 確認事項 | 状態 |
 |---|---|---|
-| DB-R01 | 実DBの全Migration適用状況・部分一意インデックス | 未確認 |
+| DB-R01 | 実DBの全Migration適用状況・部分一意インデックス | 本番23件適用・対象索引確認済み（2026-12-07） |
 | DB-R02 | Entityの全列型・NULL・DEFAULT・索引と実DBの照合 | 未確認 |
-| DB-R03 | UUID関数の導入手順・CLI data-source.ts設定 | 未確認 |
+| DB-R03 | UUID関数の導入手順・CLI data-source.ts設定 | CLI設定・uuid-ossp作成SQL成功確認、UUID生成試験は未実施 |
 | DB-R04 | Mapperの応答変換とカラムの対応 | 未確認 |
 | DB-R05 | TLS証明書検証設定の妥当性 | 要レビュー |
 | DB-R06 | 業務数値のCHECK制約・Enum値域のDB強制の要否 | 要レビュー |
@@ -709,3 +723,4 @@ Seed Migrationはcodeを競合キーに名称・表示順・有効状態・更�
 | 版 | 日付 | 内容 |
 |---|---|---|
 | 0.1.0 | 2026-12-04 | Migration 23本とEntityの静的調査に基づく初版 |
+| 0.2.0 | 2026-12-07 | STEP 42-B：本番Migration適用・復旧実績と再発防止 |

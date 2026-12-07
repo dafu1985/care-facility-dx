@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 |---|---|
 | 文書ID | SPEC-007 |
-| バージョン | 0.3.0 |
+| バージョン | 0.4.0 |
 | 作成日 | 2026-12-04 |
 | 更新日 | 2026-12-07 |
 | 状態 | Draft |
@@ -11,7 +11,7 @@
 
 ## 1. 適用範囲・根拠
 
-2026-12-04取得のソースダンプ（Backend 77件、Frontend 46件）による静的仕様。8 Controller・34 API。実通信・DB検証は今回未実施。Mapper本文、Migration本文、テスト本文は取得対象外のため、DTO宣言と実際のシリアライズ結果の完全一致は未検証。以下のJSON例は架空データであり実測値ではない。
+2026-12-04取得のソースダンプ（Backend 77件、Frontend 46件）による静的仕様。8 Controller・34 API。初版は静的仕様。STEP 42-Bで対象APIの本番実通信・DB定義を部分検証（§12追記）。Mapper本文、Migration本文、テスト本文は取得対象外のため、DTO宣言と実際のシリアライズ結果の完全一致は未検証。以下のJSON例は架空データであり実測値ではない。
 
 ## 2. 共通仕様
 
@@ -1825,6 +1825,17 @@ Axiosの共通baseURLはVITE_API_BASE_URLまたはlocalhost既定値。JWT付与
 
 STEP 41：Frontend407件、Backend単体157件、実DB89件、合計653件成功。API別テスト網羅率はテスト本文未取得のため断定しない。ソース台帳には care-managers/facilities/inquiries/placement-cases Service spec、create-inquiry-message DTO spec、app controller spec が存在。実DB試験と最新コミットのE2Eは別管理。
 
+### STEP 42-B 本番実通信確認（2026-12-07）
+
+| GET（/api/v1配下） | HTTP実測 |
+|---|---|
+| /placement-cases/:id | 200 |
+| /placement-cases/:id/conditions | 404（未登録表示、現行仕様） |
+| /placement-cases/:id/medical-requirements | 200 |
+| /placement-cases/:id/candidates | 500→200（Migration適用後） |
+
+案件詳細は4 APIをPromise.allで取得するため、候補施設取得失敗時に全体取得失敗となった。条件未登録404はgetClientConditionでnull変換される。API契約・製品コードの変更なし。詳細表示・関連手動回帰17/17 PASS（開発者報告）。個別APIの部分失敗対策はBL-044、リリース時のDB/API照合はBL-035で管理。全APIの実JSON・認可・異常系は未照合。
+
 ## 13. レビュー・改善候補
 
 | ID | 確認事項 |
@@ -1860,3 +1871,4 @@ STEP 41：Frontend407件、Backend単体157件、実DB89件、合計653件成功
 | 0.1.0 | 2026-12-04 | 34 APIの静的仕様、DTO・認可・業務処理を初版整理 |
 | 0.2.0 | 2026-12-04 | STEP 41：施設ダッシュボード・未返信検索対応 |
 | 0.3.0 | 2026-12-07 | STEP 41製品コミット確定を反映（API契約変更なし） |
+| 0.4.0 | 2026-12-07 | STEP 42-B：本番Migration適用・復旧実績と再発防止 |
