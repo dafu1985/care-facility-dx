@@ -3,10 +3,10 @@
 | 項目 | 内容 |
 |---|---|
 | 文書ID | QA-001 |
-| バージョン | 0.1.0 |
+| バージョン | 0.2.0 |
 | 作成日 | 2026-12-04 |
 | 状態 | Draft |
-| 基準コミット | `0754a650481d1fc8f47edb45a648e72eb3a0b82e` |
+| 基準コミット | STEP 41検証済み作業ツリー（基点51cb73a、製品コミット未確定） |
 
 ## 1. 目的・適用範囲
 
@@ -56,10 +56,13 @@ PASS=期待値と実測が一致、FAIL=不一致、未実施=試験なし、未
 | TC-030 | 負荷・可用性 | NFR暫定条件・隔離環境 | 検索/更新/マッチング/ポーリング測定 | p95・エラー率・稼働率を記録、目標は承認後判定 | 性能 |
 | TC-031 | 復旧・セキュリティ | 隔離環境・承認済み手順 | バックアップ復元・権限/秘密/依存監査 | 復元整合性・RTO/RPO実測・リスク記録 | 運用 |
 | TC-032 | 互換性・アクセシビリティ | 対象ブラウザ/端末と操作支援 | キーボード、画面幅、読み上げを確認 | 操作可能性・課題記録、適合は別評価 | 手動 |
+| TC-033 | 未返信検索 | 最新通常MESSAGEの送信者・状態・日時 | SQL共通判定・返信前後・SYSTEM除外 | 集計と一覧一致 | 実DB |
+| TC-034 | 検索条件 | statuses/unanswered・不正値 | DTO検証 | 正常変換・不正拒否 | 単体 |
+| TC-035 | 認可・ページ | 他施設・20件超 | 絞り込み後のtotalとページ | 対象範囲と件数一致 | 実DB |
 
 ## 5. 既存自動テストファイル台帳
 
-ファイル一覧の確認に基づく。本文を全件精査したものではなく、個別アサーション・実行件数・ケース対応は未確認。Frontend 13ファイル、Backend単体6ファイル。実DB4スイートは11月30日報告書で確認した観点名でありファイルパスは未取得。
+ファイル一覧の確認に基づく。本文を全件精査したものではなく、個別アサーション・実行件数・ケース対応は未確認。Frontend 13ファイル、Backend単体7ファイル。STEP 41実DB5スイート（新規1）。実DB4スイートは11月30日報告書で確認した観点名でありファイルパスは未取得。
 
 | ID | 区分 | パス |
 |---|---|---|
@@ -82,6 +85,8 @@ PASS=期待値と実測が一致、FAIL=不一致、未実施=試験なし、未
 | TF-017 | Backend単体 | backend/src/modules/inquiries/inquiries.service.spec.ts |
 | TF-018 | Backend単体 | backend/src/modules/inquiries/dto/create-inquiry-message.dto.spec.ts |
 | TF-019 | Backend単体 | backend/src/modules/placement-cases/placement-cases.service.spec.ts |
+| TF-020 | Backend単体 | backend/src/modules/inquiries/dto/inquiry-search.dto.spec.ts |
+| TF-021 | 実DB結合 | backend/test/integration/inquiry-unanswered.integration-spec.ts |
 
 | 種別 | 過去の件数 |
 |---|---|
@@ -135,3 +140,4 @@ npm.cmd run test:integration
 | バージョン | 日付 | 内容 |
 |---|---|---|
 | 0.1.0 | 2026-12-04 | 初版。既存証跡・静的調査を整理。新規試験なし。 |
+| 0.2.0 | 2026-12-04 | STEP 41：施設ダッシュボード・未返信検索対応 |

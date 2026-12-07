@@ -3,10 +3,10 @@
 | 項目 | 内容 |
 |---|---|
 | 文書ID | SPEC-007 |
-| バージョン | 0.1.0 |
+| バージョン | 0.2.0 |
 | 作成日 | 2026-12-04 |
 | 状態 | Draft |
-| 基準コミット | `0754a650481d1fc8f47edb45a648e72eb3a0b82e` |
+| 基準コミット | STEP 41検証済み作業ツリー（基点51cb73a、製品コミット未確定） |
 
 ## 1. 適用範囲・根拠
 
@@ -446,6 +446,8 @@ Cは本人作成、FはACTIVE所属施設群（所属なし403）、Aは全件�
 
 クエリ例: `?page=1&pageSize=20&status=OPEN`
 
+
+STEP 41：`statuses`（カンマ区切りEnum配列へ変換）、`unanswered`（true/falseのみ変換・検証）を追加。既存statusを維持。未完了はOPEN・IN_PROGRESS。未返信はそのうち最新の通常MESSAGEの送信者がCARE_MANAGERのもの。SYSTEM・STATUS_CHANGE、通常メッセージなしは対象外。最新判定はcreatedAt降順、同値時messageId降順（SQL）。未読メッセージ件数とは別指標。 `unanswered=true`で共通SQL条件を適用し、認可・facilityId条件を保持したままページ分割前に絞り込む。例：`?statuses=OPEN,IN_PROGRESS&unanswered=true&facilityId=<UUID>&page=1`。DB変更なし。
 
 ### API-020 GET /api/v1/inquiries/unread-summary
 
@@ -1014,20 +1016,67 @@ export class CreateInquiryMessageDto {
 
 ```typescript
 export class InquirySearchDto {
+  @ApiPropertyOptional({
+    description: '問い合わせ作成ユーザーID',
+    example: '01541a48-ac15-4279-ac45-166b923f14c9',
+  })
   @IsOptional()
   @IsUUID()
   createdByUserId?: string;
+
+  @ApiPropertyOptional({
+    description: '施設ID',
+    example: '5ea06a45-7587-4198-b94c-56e0044399c7',
+  })
   @IsOptional()
   @IsUUID()
   facilityId?: string;
+
+  @ApiPropertyOptional({
+    description: '問い合わせステータス',
+    enum: InquiryStatus,
+    example: InquiryStatus.OPEN,
+  })
   @IsOptional()
   @IsEnum(InquiryStatus)
   status?: InquiryStatus;
+
+  @ApiPropertyOptional({ description: '複数ステータス（カンマ区切り）', type: String })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.split(',') : value,
+  )
+  @IsArray()
+  @IsEnum(InquiryStatus, { each: true })
+  statuses?: InquiryStatus[];
+
+  @ApiPropertyOptional({ description: '施設側の返信待ちのみ', type: Boolean })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  unanswered?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'ページ番号',
+    example: 1,
+    default: 1,
+    minimum: 1,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   page: number = 1;
+
+  @ApiPropertyOptional({
+    description: '1ページあたりの取得件数',
+    example: 20,
+    default: 20,
+    minimum: 1,
+    maximum: 100,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -1773,7 +1822,7 @@ Axiosの共通baseURLはVITE_API_BASE_URLまたはlocalhost既定値。JWT付与
 
 ## 12. テスト・確認範囲
 
-過去の基準コミットの記録: Frontend 407件、Backend unit 148件、合計555件成功。今回再実行していない。API別テスト網羅率はテスト本文未取得のため断定しない。ソース台帳には care-managers/facilities/inquiries/placement-cases Service spec、create-inquiry-message DTO spec、app controller spec が存在。実DB試験と最新コミットのE2Eは別管理。
+STEP 41：Frontend407件、Backend単体157件、実DB89件、合計653件成功。API別テスト網羅率はテスト本文未取得のため断定しない。ソース台帳には care-managers/facilities/inquiries/placement-cases Service spec、create-inquiry-message DTO spec、app controller spec が存在。実DB試験と最新コミットのE2Eは別管理。
 
 ## 13. レビュー・改善候補
 
@@ -1808,3 +1857,4 @@ Axiosの共通baseURLはVITE_API_BASE_URLまたはlocalhost既定値。JWT付与
 | 版 | 日付 | 内容 |
 |---|---|---|
 | 0.1.0 | 2026-12-04 | 34 APIの静的仕様、DTO・認可・業務処理を初版整理 |
+| 0.2.0 | 2026-12-04 | STEP 41：施設ダッシュボード・未返信検索対応 |

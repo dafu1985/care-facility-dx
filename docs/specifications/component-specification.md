@@ -3,10 +3,10 @@
 | 項目 | 内容 |
 |---|---|
 | 文書ID | SPEC-006 |
-| バージョン | 0.1.0 |
-| 更新日 | 2026-12-03 |
+| バージョン | 0.2.0 |
+| 更新日 | 2026-12-04 |
 | 状態 | Draft |
-| 基準コミット | 0754a65（先行品質検証時点。今回の各抽出ファイルのコミット一致は未照合） |
+| 基準コミット | STEP 41検証済み作業ツリー（基点51cb73a、製品コミット未確定） |
 
 ## 1. 対象・根拠
 非テストTSX 36ファイルを台帳化する。うち33ファイルは今回または先行抽出の本文を確認。App.tsx、main.tsx、router/index.tsxは台帳・先行ルート調査に基づく概要のみ。API/型の本文、Backend認可、DB制約、実行結果は本書で新規検証していない。Props/Stateはソースの宣言を記録し、型推論を無理に確定しない。
@@ -488,7 +488,7 @@ facilityId: string;
 
 ### CMP-018 FacilityDashboardPage
 
-facilityIdでダッシュボードと医療対応を別々に取得。5編集ダイアログを制御し成功後該当データを再取得。ログアウト、問い合わせ一覧へ遷移。
+facilityIdでダッシュボードと医療対応を別々に取得。5編集ダイアログを制御し成功後該当データを再取得。共通ヘッダーのログアウトを利用。4サマリーカード、最近の問い合わせ、施設情報管理を表示。未完了・未返信は施設ID付き一覧へ遷移。
 
 - パス：`frontend/src/features/facilities/pages/FacilityDashboardPage.tsx`
 - Hooks：useEffect、useNavigate、useState
@@ -512,7 +512,7 @@ facilityId: string;
 | `medicalCapabilities` | `useState< FacilityMedicalCapability[] >([])` |
 | `isMedicalCapabilitiesLoading` | `useState(true)` |
 | `medicalCapabilitiesError` | `useState< string \| null >(null)` |
-- 関数・イベント（抽出）：handleLogout、refreshDashboard、refreshMedicalCapabilities
+- 関数・イベント（抽出）：refreshDashboard、refreshMedicalCapabilities
 - エラー表示（抽出）：施設ダッシュボードの取得に失敗しました。／医療対応情報の取得に失敗しました。／施設ダッシュボードの再取得に失敗しました。／医療対応情報の再取得に失敗しました。
 - 同名テスト：一覧上なし。関連テストは第7章参照。
 
@@ -715,7 +715,7 @@ facilityIdと任意案件/候補ID。件名trim後必須255文字以内、本文
 
 ### CMP-029 InquiryListPage
 
-初回一覧取得、statusクエリを解析しuseMemoで絞り込み、カードから詳細へ。
+URLのstatus（複数可）、unanswered、facilityId、pageを解析してBackend検索。response.itemsとtotalで表示し、ページ切替・絞り込み解除・詳細遷移を提供。loadedKeyで取得済み条件を識別。
 
 - パス：`frontend/src/features/inquiries/pages/InquiryListPage.tsx`
 - Hooks：useEffect、useMemo、useNavigate、useSearchParams、useState
@@ -931,7 +931,7 @@ APIファイル 34件（共通クライアント含む）。型定義 12件。AP
 - `frontend/src/features/placement-cases/types/placement-case.ts`
 
 ## 7. テスト対応
-今回新規実行なし。先行0754a65時点のFrontend 407件/13ファイルPASSは参考値。個別テスト件数は今回再集計していない。
+STEP 41最終Frontend 407件/13ファイルPASS。施設ホーム・一覧専用のFrontend自動テストは未追加。
 
 - `frontend/src/features/admin/components/RequireAdmin.test.tsx`
 - `frontend/src/features/auth/components/RequireAuth.test.tsx`
@@ -975,3 +975,4 @@ SPEC-004 画面仕様書、SPEC-005 画面遷移、SPEC-007 API仕様書（予�
 | バージョン | 日付 | 内容 |
 |---|---|---|
 | 0.1.0 | 2026-12-03 | 初版Draft。36ファイル台帳、33ファイル本文に基づく詳細、横断仕様、関連API・型・テスト一覧。 |
+| 0.2.0 | 2026-12-04 | STEP 41：施設ダッシュボード・未返信検索対応 |
