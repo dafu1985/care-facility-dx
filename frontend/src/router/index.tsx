@@ -3,6 +3,7 @@ import { createBrowserRouter } from "react-router-dom";
 import { AuthenticatedLayout } from "../components/layout/AuthenticatedLayout";
 
 import { RequireAuth } from "../features/auth/components/RequireAuth";
+import { RequireCareManager } from "../features/auth/components/RequireCareManager";
 import { HomePage } from "../features/auth/pages/HomePage";
 import { LoginPage } from "../features/auth/pages/LoginPage";
 
@@ -73,23 +74,43 @@ export const router = createBrowserRouter([
       },
       {
         path: "/placement-cases",
-        element: <PlacementCaseListPage />,
+        element: (
+          <RequireCareManager>
+            <PlacementCaseListPage />
+          </RequireCareManager>
+        ),
       },
       {
         path: "/placement-cases/new",
-        element: <PlacementCaseCreatePage />,
+        element: (
+          <RequireCareManager>
+            <PlacementCaseCreatePage />
+          </RequireCareManager>
+        ),
       },
       {
         path: "/placement-cases/:placementCaseId/conditions",
-        element: <ClientConditionEditPage />,
+        element: (
+          <RequireCareManager>
+            <ClientConditionEditPage />
+          </RequireCareManager>
+        ),
       },
       {
         path: "/placement-cases/:placementCaseId/medical-requirements",
-        element: <MedicalRequirementsEditPage />,
+        element: (
+          <RequireCareManager>
+            <MedicalRequirementsEditPage />
+          </RequireCareManager>
+        ),
       },
       {
         path: "/placement-cases/:placementCaseId",
-        element: <PlacementCaseDetailPage />,
+        element: (
+          <RequireCareManager>
+            <PlacementCaseDetailPage />
+          </RequireCareManager>
+        ),
       },
       {
         path: "/admin/facilities",

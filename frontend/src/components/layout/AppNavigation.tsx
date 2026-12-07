@@ -1,5 +1,9 @@
+import { useEffect, useState } from "react";
 import { Box, Button, Container, Paper, Stack } from "@mui/material";
 import { useLocation, useNavigate } from "react-router-dom";
+
+import { getMe } from "../../features/auth/api/get-me";
+import type { UserRole } from "../../features/auth/types/auth";
 
 /**
  * ログイン後の共通ナビゲーション。
@@ -10,6 +14,24 @@ import { useLocation, useNavigate } from "react-router-dom";
 export function AppNavigation() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [role, setRole] = useState<UserRole | null>(null);
+
+  // 権限確認中・取得失敗時は案件メニューを表示しない。
+  useEffect(() => {
+    let cancelled = false;
+
+    getMe()
+      .then((user) => {
+        if (!cancelled) setRole(user.role);
+      })
+      .catch(() => {
+        if (!cancelled) setRole(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   /**
    * 現在表示している機能に対応する
@@ -47,7 +69,7 @@ export function AppNavigation() {
       path: "/inquiries",
       icon: "💬",
     },
-  ];
+  ].filter((item) => item.path !== "/placement-cases" || role === "CARE_MANAGER");
 
   return (
     <Box

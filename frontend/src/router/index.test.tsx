@@ -8,6 +8,7 @@ import { router } from "./index";
 import { AuthenticatedLayout } from "../components/layout/AuthenticatedLayout";
 
 import { RequireAuth } from "../features/auth/components/RequireAuth";
+import { RequireCareManager } from "../features/auth/components/RequireCareManager";
 import { HomePage } from "../features/auth/pages/HomePage";
 import { LoginPage } from "../features/auth/pages/LoginPage";
 
@@ -45,6 +46,7 @@ const routeCases = [
     component: LoginPage,
     requiresAuth: false,
     requiresAdmin: false,
+    requiresCareManager: false,
   },
   {
     url: "/",
@@ -52,6 +54,7 @@ const routeCases = [
     component: HomePage,
     requiresAuth: true,
     requiresAdmin: false,
+    requiresCareManager: false,
   },
   {
     url: "/inquiries",
@@ -59,6 +62,7 @@ const routeCases = [
     component: InquiryListPage,
     requiresAuth: true,
     requiresAdmin: false,
+    requiresCareManager: false,
   },
   {
     url: `/inquiries/${INQUIRY_ID}`,
@@ -66,6 +70,7 @@ const routeCases = [
     component: InquiryDetailRoute,
     requiresAuth: true,
     requiresAdmin: false,
+    requiresCareManager: false,
   },
   {
     url: "/facilities",
@@ -73,6 +78,7 @@ const routeCases = [
     component: FacilitySearchPage,
     requiresAuth: true,
     requiresAdmin: false,
+    requiresCareManager: false,
   },
   {
     url: `/facilities/${FACILITY_ID}`,
@@ -80,6 +86,7 @@ const routeCases = [
     component: FacilityDetailPage,
     requiresAuth: true,
     requiresAdmin: false,
+    requiresCareManager: false,
   },
   {
     url: `/facilities/${FACILITY_ID}/inquiry`,
@@ -87,6 +94,7 @@ const routeCases = [
     component: InquiryCreatePage,
     requiresAuth: true,
     requiresAdmin: false,
+    requiresCareManager: false,
   },
   {
     url: "/placement-cases",
@@ -94,6 +102,7 @@ const routeCases = [
     component: PlacementCaseListPage,
     requiresAuth: true,
     requiresAdmin: false,
+    requiresCareManager: true,
   },
   {
     url: "/placement-cases/new",
@@ -101,6 +110,7 @@ const routeCases = [
     component: PlacementCaseCreatePage,
     requiresAuth: true,
     requiresAdmin: false,
+    requiresCareManager: true,
   },
   {
     url: `/placement-cases/${PLACEMENT_CASE_ID}/conditions`,
@@ -108,6 +118,7 @@ const routeCases = [
     component: ClientConditionEditPage,
     requiresAuth: true,
     requiresAdmin: false,
+    requiresCareManager: true,
   },
   {
     url: `/placement-cases/${PLACEMENT_CASE_ID}/medical-requirements`,
@@ -115,6 +126,7 @@ const routeCases = [
     component: MedicalRequirementsEditPage,
     requiresAuth: true,
     requiresAdmin: false,
+    requiresCareManager: true,
   },
   {
     url: `/placement-cases/${PLACEMENT_CASE_ID}`,
@@ -122,6 +134,7 @@ const routeCases = [
     component: PlacementCaseDetailPage,
     requiresAuth: true,
     requiresAdmin: false,
+    requiresCareManager: true,
   },
   {
     url: "/admin/facilities",
@@ -129,6 +142,7 @@ const routeCases = [
     component: AdminFacilitiesPage,
     requiresAuth: true,
     requiresAdmin: true,
+    requiresCareManager: false,
   },
   {
     url: `/admin/facilities/${FACILITY_ID}`,
@@ -136,6 +150,7 @@ const routeCases = [
     component: AdminFacilityDetailPage,
     requiresAuth: true,
     requiresAdmin: true,
+    requiresCareManager: false,
   },
 ];
 
@@ -190,14 +205,15 @@ describe("Application Router", () => {
   describe("ルート登録と遷移先", () => {
     it.each(routeCases)(
       "$url が正しい画面にマッチする",
-      ({ url, path, component, requiresAdmin }) => {
+      ({ url, path, component, requiresAdmin, requiresCareManager }) => {
         const match = getLeafMatch(url);
 
         expect(match.route.path).toBe(path);
 
         const element = match.route.element;
 
-        const pageElement = requiresAdmin ? getChildren(element) : element;
+        const pageElement =
+          requiresAdmin || requiresCareManager ? getChildren(element) : element;
 
         expect(getElementType(pageElement)).toBe(component);
       },
@@ -247,6 +263,18 @@ describe("Application Router", () => {
     );
   });
 
+  describe("ケアマネジャー権限ガード", () => {
+    it.each(routeCases.filter((route) => route.requiresCareManager))(
+      "$url はRequireCareManagerで保護されている",
+      ({ url, component }) => {
+        const element = getLeafMatch(url).route.element;
+
+        expect(getElementType(element)).toBe(RequireCareManager);
+        expect(getElementType(getChildren(element))).toBe(component);
+      },
+    );
+  });
+
   describe("URLパラメータ", () => {
     it("問い合わせ詳細のinquiryIdを取得する", () => {
       const match = getLeafMatch(`/inquiries/${INQUIRY_ID}`);
@@ -287,7 +315,10 @@ describe("Application Router", () => {
 
       expect(match.params.placementCaseId).toBeUndefined();
 
-      expect(getElementType(match.route.element)).toBe(PlacementCaseCreatePage);
+      expect(getElementType(match.route.element)).toBe(RequireCareManager);
+      expect(getElementType(getChildren(match.route.element))).toBe(
+        PlacementCaseCreatePage,
+      );
     });
   });
 
