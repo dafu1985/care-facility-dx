@@ -3,10 +3,10 @@
 | 項目 | 内容 |
 |---|---|
 | 文書ID | SPEC-006 |
-| バージョン | 0.3.0 |
-| 更新日 | 2026-12-07 |
+| バージョン | 0.4.0 |
+| 更新日 | 2026-12-10 |
 | 状態 | Draft |
-| 基準コミット | `7d41465` |
+| 基準コミット | `08db55b` |
 
 ## 1. 対象・根拠
 非テストTSXの既存36ファイルとRequireCareManagerを台帳化する（計37）。うち33ファイルは今回または先行抽出の本文を確認。App.tsx、main.tsx、router/index.tsxは台帳・先行ルート調査に基づく概要のみ。API/型の本文、Backend認可、DB制約、実行結果は本書で新規検証していない。Props/Stateはソースの宣言を記録し、型推論を無理に確定しない。
@@ -783,7 +783,7 @@ URLのstatus（複数可）、unanswered、facilityId、pageを解析してBacke
 
 ### CMP-032 PlacementCaseCreatePage
 
-入居希望日・緊急度・メモ任意。空欄undefined、メモtrim、成功詳細へreplace。
+入居希望日は必須、緊急度・メモ任意。日付のみYYYY-MM-DD・実在日を検証（年0000不可、過去日可）。MUI TextField required/error/helperText。未入力・不正日付ではPOSTしない。入力修正でエラー解除。日付を文字列として送信、任意項目の空欄undefined、メモtrim、成功詳細へreplace。
 
 - パス：`frontend/src/features/placement-cases/pages/PlacementCaseCreatePage.tsx`
 - Hooks：useNavigate、useState
@@ -797,9 +797,9 @@ URLのstatus（複数可）、unanswered、facilityId、pageを解析してBacke
 | `note` | `useState("")` |
 | `isSubmitting` | `useState(false)` |
 | `error` | `useState<string \| null>(null)` |
-- 関数・イベント（抽出）：handleSubmit
-- エラー表示（抽出）：施設探し案件の作成に失敗しました。入力内容を確認して再度お試しください。
-- 同名テスト：一覧上なし。関連テストは第7章参照。
+- 日付専用エラー状態を追加。`getDesiredMoveInDateError` で空欄・形式・UTC日付の往復一致を検証し、handleSubmitで異常時に中断。入力変更時は既存の日付エラーを再検証。
+- エラー表示：日付欄のhelperText、既存のAPI失敗メッセージを維持。
+- 同名テスト：`PlacementCaseCreatePage.test.tsx`（8件PASS）。
 
 ### CMP-033 PlacementCaseDetailPage
 
@@ -938,7 +938,7 @@ APIファイル 34件（共通クライアント含む）。型定義 12件。AP
 `frontend/src/features/auth/components/RequireCareManager.tsx`。Propsはchildren: ReactNode。useStateでuser（AuthMeResponse | null）、isLoading、hasErrorを保持。useEffectでgetMe()を実行し、cancelledフラグで破棄後のstate更新を抑止する（通信自体の中断ではない）。確認中・取得失敗時はメッセージのみ表示。非CARE_MANAGERはNavigate to="/" replace、CARE_MANAGERのみchildrenを返す。Routerの案件5画面に適用。RequireAuthとBackend認可は維持する。ナビ・ガードで個別にgetMe()を呼ぶため通信が追加される。共通認証Context化は未実施。
 
 ## 7. テスト対応
-STEP 41最終Frontend 407件/13ファイルPASS。STEP 42-Aは429件/15ファイルPASS（純増22）。施設ホーム・一覧専用のFrontend自動テストは未追加。
+STEP 41最終Frontend 407件/13ファイルPASS。STEP 42-Aは429件/15ファイルPASS（純増22）。施設ホーム・一覧専用のFrontend自動テストは未追加。STEP 43は437件/16ファイルPASS（純増8、PlacementCaseCreatePage.test.tsx）。
 
 - `frontend/src/features/admin/components/RequireAdmin.test.tsx`
 - `frontend/src/features/auth/components/RequireAuth.test.tsx`
@@ -955,6 +955,7 @@ STEP 41最終Frontend 407件/13ファイルPASS。STEP 42-Aは429件/15ファイ
 - `frontend/src/router/index.test.tsx`（43件、案件5ルートのガード確認を追加）
 - `frontend/src/components/layout/AppNavigation.test.tsx`（6件）
 - `frontend/src/features/auth/components/RequireCareManager.test.tsx`（11件）
+- `frontend/src/features/placement-cases/pages/PlacementCaseCreatePage.test.tsx`（8件）
 
 ## 8. 既知の確認事項・改善候補
 | ID | 内容 |
@@ -986,3 +987,4 @@ SPEC-004 画面仕様書、SPEC-005 画面遷移、SPEC-007 API仕様書（予�
 | 0.1.0 | 2026-12-03 | 初版Draft。36ファイル台帳、33ファイル本文に基づく詳細、横断仕様、関連API・型・テスト一覧。 |
 | 0.2.0 | 2026-12-04 | STEP 41：施設ダッシュボード・未返信検索対応 |
 | 0.3.0 | 2026-12-07 | STEP 42-A：AppNavigationとRequireCareManager設計・テスト |
+| 0.4.0 | 2026-12-10 | STEP 43：CMP-032入力制御・画面自動試験8件 |

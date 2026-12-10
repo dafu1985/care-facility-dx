@@ -5,8 +5,9 @@
 
 | 項目 | 内容 |
 |---|---|
-| バージョン | 0.1.0 |
+| バージョン | 0.2.0 |
 | 作成日 | 2026-12-04 |
+| 更新日 | 2026-12-10 |
 | 状態 | Draft |
 | 基準コミット | `0754a650481d1fc8f47edb45a648e72eb3a0b82e` |
 
@@ -178,7 +179,11 @@ Viteの起動ポートが5173以外になった場合はCORS許可設定との�
 | Backend | npm.cmd run test:integration | 専用DB・設定の確認後のみ |
 | Backend | npm.cmd run test:e2e | 接続先・テスト設定確認後のみ |
 
-各packageディレクトリで実行し、終了コードと出力を保存する。直近報告はFrontend 407件、Backend単体148件成功。統合テスト・E2Eの現コミットでの実行結果は未確認。統合テスト設定はファイル名のみ確認済み。
+各packageディレクトリで実行し、終了コードと出力を保存する。初版時の報告はFrontend 407件、Backend単体148件成功。STEP 43（08db55b対応）ではFrontend437、Backend単体186、専用DB結合89、計712件成功。全業務E2Eは未実施。
+
+STEP 43専用DB安全確認：`.env.test.local` はGit除外、TEST_DB_HOST=127.0.0.1、PORT=5432、DATABASE=care_facility_dx_test、USERNAME=care_dx（パスワードは出力しない）。Docker Desktop context `desktop-linux`、ローカル名前付きパイプ、稼働中の `care-facility-dx-postgres`（postgres:17）の内部IPを取得し、SQLの `current_database()` / `current_user` / `host(inet_server_addr())` / `inet_server_port()` と照合。内部IPは動的であり固定しない。安全確認に失敗したら結合テストを中止する。開発DB `care_facility_dx` と本番DBは対象外。詳細はQA-002。
+
+公開設定5432:5432は全IFに公開されていることを確認（外部到達未検証）。BL-045でループバック限定・データ保持・回帰を評価。今回は設定変更なし。
 
 ## 8. 停止・開発ルール
 
@@ -204,3 +209,4 @@ Viteの起動ポートが5173以外になった場合はCORS許可設定との�
 | 日付 | 版 | 内容 |
 |---|---|---|
 | 2026-12-04 | 0.1.0 | 初版（Draft） |
+| 2026-12-10 | 0.2.0 | STEP 43：専用DB安全確認・公開範囲課題 |

@@ -3,11 +3,11 @@
 | 項目 | 内容 |
 |---|---|
 | 文書ID | QA-001 |
-| バージョン | 0.4.0 |
+| バージョン | 0.5.0 |
 | 作成日 | 2026-12-04 |
-| 更新日 | 2026-12-07 |
+| 更新日 | 2026-12-10 |
 | 状態 | Draft |
-| 基準コミット | `7d41465` |
+| 基準コミット | `08db55b` |
 
 ## 1. 目的・適用範囲
 
@@ -35,7 +35,7 @@ PASS=期待値と実測が一致、FAIL=不一致、未実施=試験なし、未
 | TC-008 | 施設料金・受入条件 | 境界・逆転・負値・正常値 | 料金/要介護度/対応可否を更新 | 不正を拒否、正常値保存 | API/ブラウザ |
 | TC-009 | 施設医療対応 | 医療マスター・既存設定 | 対応可否を全置換、全解除も試す | 定義に従い保存、全解除は現行制約を確認 | API/実DB |
 | TC-010 | 管理者 | ACTIVE/INACTIVE施設 | 一覧、詳細、利用停止/再開 | 一覧に両方、一般検索は停止施設除外 | API/ブラウザ |
-| TC-011 | 案件新規・一覧 | CARE_MANAGER | 任意項目で案件登録、一覧・詳細 | 作成成功、所有者限定 | API/ブラウザ |
+| TC-011 | 案件新規・一覧 | CARE_MANAGER、有効な入居希望日 | 必須日付のみ、任意項目付きで登録・一覧・詳細・再読込 | 作成成功・日付維持・所有者限定 | API/ブラウザ |
 | TC-012 | 利用者条件 | 案件と既存条件 | 年代・要介護度・予算・その他条件保存 | 再表示で保存値と一致 | API/実DB |
 | TC-013 | 案件医療条件 | 既存条件あり | 必須/希望、補足を保存、失敗を再現 | 有効項目反映、途中失敗時の原子性評価 | API/実DB |
 | TC-014 | マッチング | 適合・不適合施設と条件 | POST matching、GET candidates | 必須条件・加点・履歴保持と並び順を仕様照合 | 自動/API/実DB |
@@ -63,6 +63,9 @@ PASS=期待値と実測が一致、FAIL=不一致、未実施=試験なし、未
 | TC-036 | 案件ナビ | 全ロール・取得待機/失敗 | AppNavigation表示・遷移・破棄 | ケアマネのみ案件メニューを表示、他メニュー維持 | 自動/手動 |
 | TC-037 | 案件ガード | 全ロール・取得待機/失敗 | RequireCareManager・履歴置換・破棄 | 許可ロールのみ子画面、他はホームまたはエラー | 自動/手動 |
 | TC-038 | 案件ルート | 案件関連5画面 | Routerのガード構成確認 | 5ルートすべてRequireCareManager適用 | 自動 |
+| TC-039 | 案件新規の入力異常 | 未入力、NULL、空文字、空白、型不正、形式不正、存在しない日付、日時、年0000 | 画面入力・DTO単体・直接POST | 画面送信抑止、API 400、正常入力で解除 | 自動/API/手動 |
+| TC-040 | 日付境界・互換性 | 有効な過去日・閏日・既存NULL案件 | 新規登録または既存閲覧、利用者条件を任意で保存 | 有効日付受付、既存NULL閲覧、利用者条件任意維持 | 自動/手動 |
+| TC-041 | STEP 43回帰・本番反映 | 専用アカウント・データ、FE/BE同一Source Commit | ダッシュボード・案件一覧/詳細・利用者条件・マッチング・Console/Network | 正常操作、想定外エラーなし | 手動 |
 
 ### STEP 42-B 本番手動回帰観点（PR-42B-01〜17）
 
@@ -92,7 +95,7 @@ PASS=期待値と実測が一致、FAIL=不一致、未実施=試験なし、未
 
 ## 5. 既存自動テストファイル台帳
 
-ファイル一覧の確認に基づく。本文を全件精査したものではなく、個別アサーション・実行件数・ケース対応は未確認。STEP 42-A Frontend 15ファイル、Backend単体7ファイル（STEP 41）。STEP 41実DB5スイート（新規1）。実DB4スイートは11月30日報告書で確認した観点名でありファイルパスは未取得。
+ファイル一覧の確認に基づく。本文を全件精査したものではなく、個別アサーション・実行件数・ケース対応は未確認。STEP 42-A Frontend 15ファイル、Backend単体7ファイル（STEP 41）。STEP 41実DB5スイート（新規1）。STEP 43はFrontend16、Backend単体9、実DB5スイート。実DB4スイートのファイル名はSTEP 43実行ログで確認。
 
 | ID | 区分 | パス |
 |---|---|---|
@@ -119,6 +122,13 @@ PASS=期待値と実測が一致、FAIL=不一致、未実施=試験なし、未
 | TF-021 | 実DB結合 | backend/test/integration/inquiry-unanswered.integration-spec.ts |
 | TF-022 | Frontend | frontend/src/components/layout/AppNavigation.test.tsx |
 | TF-023 | Frontend | frontend/src/features/auth/components/RequireCareManager.test.tsx |
+| TF-024 | Frontend | frontend/src/features/placement-cases/pages/PlacementCaseCreatePage.test.tsx |
+| TF-025 | Backend単体 | backend/src/modules/placement-cases/dto/create-placement-case.dto.spec.ts |
+| TF-026 | Backend単体 | backend/src/modules/placement-cases/placement-cases.create.spec.ts |
+| TF-027 | 実DB結合 | backend/test/integration/database-connection.integration-spec.ts |
+| TF-028 | 実DB結合 | backend/test/integration/database-migration.integration-spec.ts |
+| TF-029 | 実DB結合 | backend/test/integration/inquiry-test-fixtures.integration-spec.ts |
+| TF-030 | 実DB結合 | backend/test/integration/inquiries-read-status.integration-spec.ts |
 
 | 種別 | 過去の件数 |
 |---|---|
@@ -150,6 +160,8 @@ npm.cmd run test:integration
 
 各コマンドの終了コード・実行日時・件数・警告・対象コミットを保存する。既存テストが本番DBへ接続しないことを設定本文で確認してから実行する。単体テスト・結合テストの設定全文は未確認。
 
+STEP 43では結合テスト前に `.env.test.local` の設定とGit除外、Docker Desktop context/endpoint、稼働コンテナの内部IP、実DBの名前・ユーザー・ポート・サーバーIPを照合する。Dockerの内部IPを127.0.0.1に固定判定しない。接続ホストは127.0.0.1固定。安全確認に失敗した場合は実行中止。開発・本番手動はQA-002のDEV-43/PROD-43を参照。既存NULLの対象がなければ未確認とし、実利用者データを書き換えない。
+
 ## 7. 証跡テンプレート
 
 ```markdown
@@ -177,3 +189,4 @@ npm.cmd run test:integration
 | 0.2.0 | 2026-12-04 | STEP 41：施設ダッシュボード・未返信検索対応 |
 | 0.3.0 | 2026-12-07 | STEP 42-A：ロール制御の回帰試験観点・ファイル追加 |
 | 0.4.0 | 2026-12-07 | STEP 42-B：本番Migration適用・復旧実績と再発防止 |
+| 0.5.0 | 2026-12-10 | STEP 43：案件必須日付・互換性・専用DB安全確認 |

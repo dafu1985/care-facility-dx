@@ -3,9 +3,9 @@
 | 項目 | 内容 |
 |---|---|
 | 文書ID | SPEC-008 |
-| バージョン | 0.2.0 |
+| バージョン | 0.3.0 |
 | 作成日 | 2026-12-04 |
-| 更新日 | 2026-12-07 |
+| 更新日 | 2026-12-10 |
 | 状態 | Draft |
 | 基準コミット | `0754a650481d1fc8f47edb45a648e72eb3a0b82e` |
 
@@ -356,6 +356,8 @@ Entity: `backend\src\modules\placement-cases\entities\placement-case.entity.ts`
 | `note` | `text` | 可 | `—` |
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | 不可 | `now()` |
 | `updated_at` | `TIMESTAMP WITH TIME ZONE` | 不可 | `now()` |
+
+STEP 43（08db55b）：新規案件の `desired_move_in_date` はFrontend・API DTOで必須とし、DB列およびEntityはNULL許容を維持する。既存NULLを変更せず閲覧可能。DBのNOT NULL制約追加ではなくアプリケーション入力制約である。client_condition側の日付は別項目で任意のまま。Migration23本・スキーマ変更なし。
 
 **制約**
 ```sql
@@ -724,3 +726,4 @@ Seed Migrationはcodeを競合キーに名称・表示順・有効状態・更�
 |---|---|---|
 | 0.1.0 | 2026-12-04 | Migration 23本とEntityの静的調査に基づく初版 |
 | 0.2.0 | 2026-12-07 | STEP 42-B：本番Migration適用・復旧実績と再発防止 |
+| 0.3.0 | 2026-12-10 | STEP 43：DB-013のNULL許容とアプリ必須制約の区別 |

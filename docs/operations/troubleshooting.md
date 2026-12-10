@@ -5,9 +5,9 @@
 
 | 項目 | 内容 |
 |---|---|
-| バージョン | 0.2.0 |
+| バージョン | 0.3.0 |
 | 作成日 | 2026-12-04 |
-| 更新日 | 2026-12-07 |
+| 更新日 | 2026-12-10 |
 | 状態 | Draft |
 | 基準コミット | `0754a650481d1fc8f47edb45a648e72eb3a0b82e` |
 
@@ -62,6 +62,10 @@ docker compose ps
 | TS-026 | テスト失敗 | 対象テスト・環境・接続先確認 | 原因解消と証跡 |
 | TS-027 | 施設編集保存後に表示が古い | 更新結果と親画面再取得を区別 | 再取得して一致 |
 | TS-028 | ログアウト後に通知が残る | 認証状態、Notifier破棄、タブ差異確認 | 次セッションに情報残留なし |
+
+STEP 43実例（TS-009/010）：ログイン画面に認証情報不一致の文言が出ても、NetworkでHTTP応答なし、`Test-NetConnection -ComputerName localhost -Port 3000` がFalse、curlのHTTP 000なら先にBackend稼働を確認する。`.env` とプロセス環境のDATABASE_URL優先・DB名を秘密値なしで確認し、ローカル開発DBであることを確認後、backendで `npm.cmd run start:dev` を実行。起動ログ・疎通を確認してから再ログインする。今回Backend未起動が原因で、起動後復旧。パスワード変更・Seed・Migrationは不要だった。表示分類改善はBL-025。
+
+専用DB接続の事前確認で `inet_server_addr()` がDocker内部IPになる場合は異常と即断しない。docker inspectの実IPと照合し、DB名・ユーザー・ポート・ホストも確認する。確認失敗時は結合テストを実行しない（OPS-001）。
 
 ## 4. 起動・DB詳細
 
@@ -129,3 +133,4 @@ Frontendで `npm.cmd run lint`、`npm.cmd run build`、`npm.cmd run test`、Back
 |---|---|---|
 | 2026-12-04 | 0.1.0 | 初版（Draft） |
 | 2026-12-07 | 0.2.0 | STEP 42-B：本番Migration適用・復旧実績と再発防止 |
+| 2026-12-10 | 0.3.0 | STEP 43：ログイン通信障害とDocker専用DB切り分け |

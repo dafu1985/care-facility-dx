@@ -3,9 +3,9 @@
 | 項目 | 内容 |
 |---|---|
 | 文書ID | SPEC-007 |
-| バージョン | 0.4.0 |
+| バージョン | 0.5.0 |
 | 作成日 | 2026-12-04 |
-| 更新日 | 2026-12-07 |
+| 更新日 | 2026-12-10 |
 | 状態 | Draft |
 | 基準コミット | `350d693` |
 
@@ -578,13 +578,14 @@ isActive=trueのみ、displayOrder昇順。
 | Response | PlacementCase |
 | 成功HTTP | 201 |
 | Frontend | create-placement-case |
-| 主な個別エラー | — |
+| 主な個別エラー | 400 入居希望日未入力・形式不正・存在しない日付 |
 
-本人をcareManagerIdに設定、NIG-連番生成、SEARCHINGで保存。
+本人をcareManagerIdに設定、NIG-連番生成、SEARCHINGで保存。`desiredMoveInDate` は必須、YYYY-MM-DDの実在日（年0000不可、過去日可）。緊急度・メモは任意。Serviceは日付をそのまま保存しNULLフォールバックを廃止。既存NULLのレスポンス型は維持。
 
 リクエスト例:
 ```json
 {
+  "desiredMoveInDate": "2026-12-31",
   "urgency": "HIGH"
 }
 ```
@@ -1112,9 +1113,14 @@ export class UpdateInquiryStatusDto {
 
 ```typescript
 export class CreatePlacementCaseDto {
-  @IsOptional()
-  @IsDateString()
-  desiredMoveInDate?: string;
+  @IsDefined({ message: '入居希望日は必須です。' })
+  @Matches(/^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$/, {
+    message: '入居希望日はYYYY-MM-DD形式で入力してください。',
+  })
+  @IsDateString({ strict: true }, {
+    message: '入居希望日は実在する日付を入力してください。',
+  })
+  desiredMoveInDate: string;
   @IsOptional()
   @IsString()
   @MaxLength(30)
@@ -1836,6 +1842,10 @@ STEP 41：Frontend407件、Backend単体157件、実DB89件、合計653件成功
 
 案件詳細は4 APIをPromise.allで取得するため、候補施設取得失敗時に全体取得失敗となった。条件未登録404はgetClientConditionでnull変換される。API契約・製品コードの変更なし。詳細表示・関連手動回帰17/17 PASS（開発者報告）。個別APIの部分失敗対策はBL-044、リリース時のDB/API照合はBL-035で管理。全APIの実JSON・認可・異常系は未照合。
 
+### STEP 43 本番実通信確認（2026-12-10、08db55b）
+
+CARE_MANAGERのPOST /api/v1/placement-cases：日付省略・2026-02-30はいずれもHTTP 400。省略時は必須・形式・実在日の複数メッセージを返す。正常な日付での案件作成・詳細/一覧での日付保持を本番画面で確認（QA-002）。開発直接POSTでは省略、NULL、空文字、不実在日、不正形式の5件が400。UpsertClientConditionDtoの日付は任意のまま、既存レスポンスの `string | null` は維持。全APIの再照合ではない。
+
 ## 13. レビュー・改善候補
 
 | ID | 確認事項 |
@@ -1872,3 +1882,4 @@ STEP 41：Frontend407件、Backend単体157件、実DB89件、合計653件成功
 | 0.2.0 | 2026-12-04 | STEP 41：施設ダッシュボード・未返信検索対応 |
 | 0.3.0 | 2026-12-07 | STEP 41製品コミット確定を反映（API契約変更なし） |
 | 0.4.0 | 2026-12-07 | STEP 42-B：本番Migration適用・復旧実績と再発防止 |
+| 0.5.0 | 2026-12-10 | STEP 43：API-026・作成DTO必須化と実HTTP結果 |

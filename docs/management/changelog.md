@@ -3,11 +3,11 @@
 | 項目 | 内容 |
 |---|---|
 | 文書ID | MGMT-003 |
-| バージョン | 0.4.0 |
+| バージョン | 0.5.0 |
 | 作成日 | 2026-12-04 |
-| 更新日 | 2026-12-07 |
+| 更新日 | 2026-12-10 |
 | 状態 | Draft |
-| 基準コミット | `7d41465` |
+| 基準コミット | `08db55b` |
 
 ## 1. 適用範囲
 
@@ -105,10 +105,12 @@
 | CHG-086 | `68e7529` | 2026-12-07T11:11:53+09:00 | docs: update specifications and manuals for facility dashboard redesign | 件名確認 |
 | CHG-087 | `7d41465` | 2026-12-07T12:34:58+09:00 | fix: restrict placement case access to care managers | 件名確認 |
 | CHG-088 | `c96dfd3` | 2026-12-07T12:44:12+09:00 | docs: update placement case access control specifications and quality records | 件名確認 |
+| CHG-089 | `25f2137` | 2026-12-07T17:48:12+09:00 | docs: record production migration recovery and regression verification | 件名・確定ログ確認 |
+| CHG-090 | `08db55b` | 2026-12-10T14:17:14+09:00 | feat: require desired move-in date when creating placement cases | 件名・差分統計確認 |
 
 ## 3. 履歴取得上の制約
 
-- 取得コミット：88件（既存87件＋STEP 42-A文書コミット1件）。文字化けしていた13件はUTF-8再取得により修正済み。
+- 取得コミット：90件（既存88件＋STEP 42-B文書・STEP 43製品コミット各1件）。文字化けしていた13件はUTF-8再取得により修正済み。
 - 原文確認は2026-12-04、CHG-084〜088は2026-12-07の取得ログ（著者日時）による。PowerShellでは次のようにUTF-8で再取得する。現在のファイルは変更しない。
 
 ```powershell
@@ -133,15 +135,19 @@ git -c i18n.logOutputEncoding=UTF-8 log --reverse --date=iso-strict --format="%h
 
 ## 5. 文書整備とSTEP 41・42-A（追記）
 
-STEP 41は製品 `350d693`、文書 `68e7529` が確定し、main/origin/main同期を確認済み。STEP 42-Aは製品 `7d41465` が2026-12-07に確定。STEP 42-A文書コミット `c96dfd3` とmain/origin/mainの一致を2026-12-07の取得ログで確認。著者日時を確認しCHG-088として追加。本台帳は当該コミットまでを対象とする。
+STEP 41は製品 `350d693`、文書 `68e7529` が確定し、main/origin/main同期を確認済み。STEP 42-Aは製品 `7d41465` が2026-12-07に確定。STEP 42-A文書コミット `c96dfd3` とmain/origin/mainの一致を2026-12-07の取得ログで確認。著者日時を確認しCHG-088として追加。当時の台帳は当該コミットまでを対象とした。
 
 ### STEP 42-B 本番運用変更記録（Gitコミットとは別管理）
 
 2026-12-07 STEP 42-B：Neon production / neondbで未適用2件を既存Migrationにより適用（単一トランザクション、COMMIT成功）。履歴21→23件、未適用2→0件、candidate_facility 8→9列、inquiry索引3→4件。候補施設GETは500→200、案件詳細表示が回復。本番手動回帰17/17 PASS（開発者報告）。製品コード変更・再デプロイなし。
 
-ローカル作業基準：`c96dfd3`（製品 `7d41465`）。Migrationファイル23件はGit一覧とCLI出力で一致。新規Gitコミットではない。STEP 42-Bの文書反映・件数確認・git diff --check（終了コード0）を確認。本版のコミット・Pushは別途確認する。
+ローカル作業基準：`c96dfd3`（製品 `7d41465`）。Migrationファイル23件はGit一覧とCLI出力で一致。新規Gitコミットではない。STEP 42-Bの文書反映・件数確認・git diff --check（終了コード0）を確認。文書コミット `25f2137` の確定は後続ログで確認済み。
 
 障害時のBackend SQL例外ログは未取得。Vercel DATABASE_URLはSecretのため直接照合不可（案件ID一致・DB変更後のAPI回復が接続先の強い裏付け）。デプロイ識別子・稼働コミットの直接照合、復元試験、全ロール本番認可、回帰テストデータの整理は未完了。SSL警告は残る。
+
+### STEP 43（2026-12-10）
+
+製品 `08db55b` をmainへPush、origin/mainとの差分0/0。7ファイル、+425/-15、Migration23件維持。新規案件の入居希望日を必須化し、Frontend437・Backend単体186・実DB89の計712件成功。本番Vercel両プロジェクトでProduction / Current / ReadyおよびSource Commitを確認。本番手動20/20 PASS。STEP 43文書コミット自身は未確定のため台帳へ未登録。
 
 ## 6. 関連文書
 
@@ -155,3 +161,4 @@ STEP 41は製品 `350d693`、文書 `68e7529` が確定し、main/origin/main同
 | 0.2.0 | 2026-12-04 | STEP 41検証記録追記（コミット台帳は旧基準保持） |
 | 0.3.0 | 2026-12-07 | STEP 41確定履歴とSTEP 42-Aを追記、台帳87件 |
 | 0.4.0 | 2026-12-07 | STEP 42-B：本番Migration適用・復旧実績と再発防止、台帳88件 |
+| 0.5.0 | 2026-12-10 | STEP 43：製品・文書履歴90件と本番受入記録 |
