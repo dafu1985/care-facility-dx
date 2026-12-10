@@ -19,12 +19,41 @@ import { useNavigate } from "react-router-dom";
 import { createPlacementCase } from "../api/create-placement-case";
 
 /**
+ * Backendの案件作成DTOと同じ日付形式・実在日付を検証する。
+ * 過去日は許容する。
+ */
+function getDesiredMoveInDateError(value: string): string | null {
+  if (!value.trim()) {
+    return "入居希望日は必須です。";
+  }
+
+  if (
+    value.length !== 10 ||
+    !/^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value)
+  ) {
+    return "入居希望日はYYYY-MM-DD形式で入力してください。";
+  }
+
+  const date = new Date(`${value}T00:00:00.000Z`);
+  if (
+    Number.isNaN(date.getTime()) ||
+    date.toISOString().slice(0, 10) !== value
+  ) {
+    return "入居希望日は実在する日付を入力してください。";
+  }
+
+  return null;
+}
+
+/**
  * 施設探し案件の新規作成画面。
  */
 export function PlacementCaseCreatePage() {
   const navigate = useNavigate();
 
   const [desiredMoveInDate, setDesiredMoveInDate] = useState("");
+  const [desiredMoveInDateError, setDesiredMoveInDateError] =
+    useState<string | null>(null);
   const [urgency, setUrgency] = useState("");
   const [note, setNote] = useState("");
 
@@ -39,12 +68,19 @@ export function PlacementCaseCreatePage() {
       return;
     }
 
-    setIsSubmitting(true);
+    const dateError = getDesiredMoveInDateError(desiredMoveInDate);
+    setDesiredMoveInDateError(dateError);
     setError(null);
+
+    if (dateError) {
+      return;
+    }
+
+    setIsSubmitting(true);
 
     try {
       const placementCase = await createPlacementCase({
-        desiredMoveInDate: desiredMoveInDate || undefined,
+        desiredMoveInDate,
         urgency: urgency || undefined,
         note: note.trim() || undefined,
       });
@@ -94,11 +130,19 @@ export function PlacementCaseCreatePage() {
           <CardContent>
             <Stack spacing={3}>
               <TextField
+                id="placement-case-desired-move-in-date"
                 label="入居希望日"
                 type="date"
+                required
                 value={desiredMoveInDate}
+                error={desiredMoveInDateError !== null}
+                helperText={desiredMoveInDateError ?? undefined}
                 onChange={(event) => {
-                  setDesiredMoveInDate(event.target.value);
+                  const value = event.target.value;
+                  setDesiredMoveInDate(value);
+                  if (desiredMoveInDateError !== null) {
+                    setDesiredMoveInDateError(getDesiredMoveInDateError(value));
+                  }
                 }}
                 slotProps={{
                   inputLabel: {

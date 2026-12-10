@@ -1,5 +1,12 @@
-import { IsDateString, IsOptional, IsString, MaxLength } from 'class-validator';
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsDateString,
+  IsDefined,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 /**
  * 施設探し案件作成DTO。
@@ -17,16 +24,25 @@ export class CreatePlacementCaseDto {
   /**
    * 入居希望日。
    *
-   * ISO 8601形式の日付を受け取る。
+   * 新規案件作成時の必須項目。
+   * YYYY-MM-DD形式の実在する日付を受け取る。
    * 例: 2026-10-01
    */
-  @ApiPropertyOptional({
-    description: '入居希望日',
+  @ApiProperty({
+    description: '入居希望日（必須）',
+    type: String,
+    format: 'date',
     example: '2026-10-01',
   })
-  @IsOptional()
-  @IsDateString()
-  desiredMoveInDate?: string;
+  @IsDefined({ message: '入居希望日は必須です。' })
+  @Matches(/^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$/, {
+    message: '入居希望日はYYYY-MM-DD形式で入力してください。',
+  })
+  @IsDateString(
+    { strict: true },
+    { message: '入居希望日は実在する日付を入力してください。' },
+  )
+  desiredMoveInDate: string;
 
   /**
    * 緊急度。

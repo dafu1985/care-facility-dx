@@ -8,7 +8,7 @@ import type { PlacementCase } from "../types/placement-case";
  * careManagerId / caseCode / status はBackend側で設定するため送信しない。
  */
 export interface CreatePlacementCaseRequest {
-  desiredMoveInDate?: string;
+  desiredMoveInDate: string;
   urgency?: string;
   note?: string;
 }

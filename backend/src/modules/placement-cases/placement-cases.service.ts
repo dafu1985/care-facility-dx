@@ -100,7 +100,7 @@ export class PlacementCasesService {
       careManagerId: user.userId,
       caseCode,
       status: PlacementCaseStatus.SEARCHING,
-      desiredMoveInDate: dto.desiredMoveInDate ?? null,
+      desiredMoveInDate: dto.desiredMoveInDate,
       urgency: dto.urgency ?? null,
       note: dto.note ?? null,
     });
